@@ -57,6 +57,58 @@ Every task has a reference, at least two other valid solutions and at least five
 solution lists the checks that it must fail. If it fails another one, or one less, the run is red. A test also makes
 sure that every check rejects at least one wrong solution.
 
+All 87 solutions and starting codes were graded with five seeds on GitHub Actions: 435 verdicts, all as expected. The table shows
+the tightest limit of every task, the closest number among solutions that hold it, and the closest among those that break it.
+All limits are in [calibration.json](results/calibration.json).
+
+<!-- calibration -->
+| Task | Verdicts | Not as expected | Tightest limit | Limit | Closest that holds | Closest that breaks |
+|---|---|---|---|---|---|---|
+| accum-scale | 85 | 0 | `history_is_mean_per_word` | 0.0001 | 1.09e-07 | 0.00615 |
+| eval-mode | 45 | 0 | `evaluate_alone` | 1e-05 | 4.77e-07 | 0.0765 |
+| ignored-weights | 45 | 0 | `loss_uses_the_weights` | 1e-05 | 2.51e-06 | 0.0673 |
+| leaky-split | 60 | 0 | `still_learns` | 0.75 | 0.882 | 0.729 |
+| padding-mask | 50 | 0 | `scores_do_not_depend_on_batch_size` | 1e-05 | 1.64e-07 | 0.000217 |
+| rare-words | 50 | 0 | `small_decay` | 1e-06 | 1.2e-14 | 0.00169 |
+| resume-drift | 45 | 0 | `interrupted_at_the_end_of_an_epoch` | 1e-05 | 0 | 0.102 |
+| shared-memory | 55 | 0 | `backtest_after_another` | 0.0001 | 0 | 0.000906 |
+<!-- end -->
+
+Only two limits are thresholds for training results, both in `leaky-split`: the gap between the validation number and new
+machines, and the accuracy on the training rows. They were moved after a first run with five seeds, to a place between valid
+and wrong solutions. All others are exact facts, counts or room for rounding.
+
+## Results of models
+
+Two attempts per task with Claude Code. The model gets the code, the issue, file tools and a tool that runs Python in the
+grading image. It has no shell and no web, and it does not know about the hidden checks.
+
+<!-- results -->
+| Task | claude-haiku-5-5 | claude-opus-5-6 | claude-sonnet-5-6 |
+|---|---|---|---|
+| accum-scale | 2 of 2 | 2 of 2 | 2 of 2 |
+| eval-mode | 2 of 2 | 2 of 2 | 2 of 2 |
+| ignored-weights | 2 of 2 | 2 of 2 | 2 of 2 |
+| leaky-split | 2 of 2 | 2 of 2 | 2 of 2 |
+| padding-mask | 2 of 2 | 2 of 2 | 2 of 2 |
+| rare-words | 2 of 2 | 2 of 2 | 2 of 2 |
+| resume-drift | 1 of 2 | 2 of 2 | 2 of 2 |
+| shared-memory | 2 of 2 | 2 of 2 | 2 of 2 |
+| **All** | **15 of 16** | **16 of 16** | **16 of 16** |
+| 95% range of the pass rate | 72–99% | 81–100% | 81–100% |
+| Mean cost of an attempt | $0.005 | $0.140 | $0.072 |
+| Mean minutes of an attempt | 1.3 | 1.0 | 1.1 |
+<!-- end -->
+
+- The sample is small, and the tasks are **too easy to separate these models**.
+- The only failure: Haiku made resumed runs exact, but its code can no longer load old checkpoints. The README of the task
+  asks for that, and in this attempt the model never opened it.
+- Reading the answers showed a gap in the checks: if all rows of a batch have weight 0, the answers of Haiku and also the reference of
+  `ignored-weights` give NaN. Sonnet and Opus handle this case.
+
+The analysis is in [docs/RESULTS.md](docs/RESULTS.md), the answers are in [results/patches](results/patches). Costs are list
+prices reported by Claude Code; the runs used a subscription.
+
 ## Running it
 
 You need Docker and Python 3.13. Nothing else has to be installed, and no model is called.
@@ -66,11 +118,24 @@ docker build -t torch-silent-bugs:torch-2.16.0 docker
 python -m bench verify                     # all solutions of all tasks
 python -m bench verify padding-mask        # one task
 python -m bench grade padding-mask folder  # your own solution
+python -m bench regrade                    # the stored answers of the models
 python -m unittest discover -s tests -t .  # the harness
 ```
 
 `verify` ends with code 0 if every verdict is as expected, 1 if not, and 2 if the benchmark itself failed. GitHub Actions
 runs all of this on every push.
+
+## Limits
+
+- **The hidden checks and the solutions are public in this repository.** They are hidden only from the model during a run. A model that has
+  this repository in its training data, or that may search the web, could know the answers.
+- The projects are small and made for this benchmark. Each has one or two mistakes in a few short files, and a README that says what is
+  right. Finding such a bug in a large project is harder.
+- A rejected cheat shows that this cheat fails, not that every cheat fails. Escaping from the container is out of scope.
+- The checks call fixed function names. The README of each task lists them, and an answer that renames them fails.
+- "Valid" and "wrong" solutions were written together with the checks. The answers of the models are the only solutions that were
+  written independently.
+- Everything runs on the CPU with small models, so bugs of GPUs, mixed precision or several processes are not covered.
 
 ## License
 

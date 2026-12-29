@@ -44,7 +44,7 @@ def results_table(results: list[dict]) -> str:
         low, high = wilson(sum(item["solved"] for item in items), len(items))
         totals.append(f"**{cell(items)}**")
         ranges.append(f"{100 * low:.0f}–{100 * high:.0f}%")
-        costs.append(f"${sum(item['cost_usd'] or 0 for item in items) / len(items):.2f}")
+        costs.append(f"${sum(item['cost_usd'] or 0 for item in items) / len(items):.3f}")
         times.append(f"{sum(item['minutes'] for item in items) / len(items):.1f}")
     lines.append(f"| **All** | {' | '.join(totals)} |")
     lines.append(f"| 95% range of the pass rate | {' | '.join(ranges)} |")
@@ -85,8 +85,8 @@ def fill(text: str) -> str:
         "calibration": calibration_table(json.loads(calibrate.FILE.read_text(encoding="utf-8"))),
     }
     for name, table in tables.items():
-        pattern = re.compile(f"(<!-- {name} -->\n).*?(\n<!-- end -->)", re.S)
-        text, count = pattern.subn(lambda found, table=table: found[1] + table + found[2], text)
+        pattern = re.compile(f"(<!-- {name} -->\n).*?(<!-- end -->)", re.S)
+        text, count = pattern.subn(lambda found, table=table: found[1] + table + "\n" + found[2], text)
         if count != 1:
             raise ValueError(f"README.md needs one block {name}")
     return text
