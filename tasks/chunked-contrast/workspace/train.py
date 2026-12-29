@@ -38,4 +38,5 @@ def found(encoder, library, seed=1):
 if __name__ == "__main__":
     for chunk in (64, 16, 4, 2):
         encoder, library, loss = train(chunk)
-        print(f"chunk {chunk:2}: loss {loss:.3f}, right document found for {found(encoder, library):.2f} of the queries")
+        share = found(encoder, library)
+        print(f"chunk {chunk:2}: loss {loss:.3f}, right document found for {share:.2f} of the queries")

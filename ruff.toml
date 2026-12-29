@@ -12,4 +12,4 @@ ignore = [
 ]
 
 [lint.isort]
-known-first-party = ["bench", "data", "model", "train", "trainer", "experiment", "losses", "optimizer", "run", "score", "windows", "backtest"]
+known-first-party = ["bench", "data", "model", "train", "trainer", "experiment", "losses", "optimizer", "run", "score", "windows", "backtest", "batch", "cache", "contrast", "encoder", "generate", "loss", "replicas"]

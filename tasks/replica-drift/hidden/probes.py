@@ -1,5 +1,4 @@
 import cases
-import torch
 
 
 def make_trainer(seed, replicas, clip):
@@ -33,17 +32,20 @@ def probe_absent(record, seed):
     run(record, "absent", seed, 4, cases.LOOSE, cases.absent(seed))
 
 
+def count_into(seen, number):
+    def hook(module, inputs, output):
+        seen[number] += len(inputs[0])
+
+    return hook
+
+
 def probe_share(record, seed):
     """How many sentences does a replica get in one step?"""
     for name in ("short", "rest", "few", "everything_again"):
         replicas, clip, batches = cases.runs(seed)[name]
         trainer = make_trainer(seed, replicas, clip)
         seen = [0] * len(trainer.models)
-
-        def count(module, inputs, output, number):
-            seen[number] += len(inputs[0])
-
         for number, model in enumerate(trainer.models):
-            model.words.register_forward_hook(lambda *args, number=number: count(*args, number))
+            model.words.register_forward_hook(count_into(seen, number))
         trainer.step(*batches[0])
         record(f"share_{name}", seen)

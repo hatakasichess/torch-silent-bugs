@@ -60,7 +60,9 @@ def reference(seed, name):
 
 def same_weights(seen, seed, *names):
     return [
-        at_most(distance(seen[f"{name}_weights_0"], reference(seed, name)[2]), CLOSE, f"weights after '{name}' differ by")
+        at_most(
+            distance(seen[f"{name}_weights_0"], reference(seed, name)[2]), CLOSE, f"weights after '{name}' differ by"
+        )
         for name in names
     ]
 

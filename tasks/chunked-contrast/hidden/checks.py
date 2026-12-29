@@ -20,7 +20,9 @@ def encode(weights, texts, masks):
 
 
 def loss_of(weights, scale, queries, documents, ids, masks):
-    scores = scale.exp() * encode(weights, queries, masks and masks[0]) @ encode(weights, documents, masks and masks[1]).T
+    scores = (
+        scale.exp() * encode(weights, queries, masks and masks[0]) @ encode(weights, documents, masks and masks[1]).T
+    )
     total = 0
     for row in range(len(ids)):
         others = [n for n in range(len(ids)) if n == row or ids[n] != ids[row]]
@@ -70,7 +72,9 @@ def check_copies_in_other_chunks(seen, seed):
 
 def check_scale_learns(seen, seed):
     return [
-        at_most(distance(seen[f"{name}_scale"], reference(seed, name)[2]), CLOSE, f"log_scale after '{name}' differs by")
+        at_most(
+            distance(seen[f"{name}_scale"], reference(seed, name)[2]), CLOSE, f"log_scale after '{name}' differs by"
+        )
         for name in ("half", "single", "rest", "one_left", "copies")
     ]
 
@@ -111,7 +115,9 @@ def check_masks_are_new(seen, seed):
 
 
 def check_memory_stays_small(seen, seed):
-    return at_most(seen["memory_step"] / seen["memory_whole"], FEWER, "memory for backward, as a share of the whole batch")
+    return at_most(
+        seen["memory_step"] / seen["memory_whole"], FEWER, "memory for backward, as a share of the whole batch"
+    )
 
 
 def check_one_chunk_unchanged(seen, seed):
