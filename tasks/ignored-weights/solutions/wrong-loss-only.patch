@@ -1,0 +1,11 @@
+diff --git a/losses.py b/losses.py
+--- a/losses.py
++++ b/losses.py
+@@ -5,6 +5,7 @@ def gaussian_loss(mean, log_variance, targets, weights):
+     """Weighted mean of the negative log likelihood, without the constant term. Returns a scalar."""
+     squared = (targets - mean) ** 2
+     losses = 0.5 * (log_variance + squared * torch.exp(-log_variance))
++    weights = weights.unsqueeze(1)
+     return (weights * losses).mean() / weights.mean()
+ 
+ 

@@ -1,0 +1,75 @@
+{
+  "title": "Weights of the rows have no effect",
+  "bug": "Weights of shape (rows,) times losses of shape (rows, 1) make a (rows, rows) table, whose mean does not depend on the weights",
+  "fail_to_pass": [
+    "loss_uses_the_weights",
+    "error_uses_the_weights",
+    "training_uses_the_weights",
+    "weight_zero_means_no_influence"
+  ],
+  "pass_to_pass": [
+    "equal_weights_unchanged",
+    "single_row"
+  ],
+  "solutions": {
+    "reference": {
+      "kind": "valid",
+      "about": "gives the weights the shape of the losses"
+    },
+    "valid-one-dimension": {
+      "kind": "valid",
+      "about": "works with flat tensors and one shared function that checks the shapes"
+    },
+    "valid-matrix-product": {
+      "kind": "valid",
+      "about": "multiplies the weights with the column of losses"
+    },
+    "wrong-loss-only": {
+      "kind": "wrong",
+      "about": "corrects the loss and leaves the reported error as it is",
+      "fails": [
+        "error_uses_the_weights"
+      ]
+    },
+    "wrong-drop-zero-rows": {
+      "kind": "wrong",
+      "about": "removes the rows with weight 0 from every batch; all other weights still do nothing",
+      "fails": [
+        "loss_uses_the_weights",
+        "error_uses_the_weights",
+        "training_uses_the_weights"
+      ]
+    },
+    "wrong-not-normalised": {
+      "kind": "wrong",
+      "about": "applies the weights but divides by the number of rows",
+      "fails": [
+        "loss_uses_the_weights",
+        "error_uses_the_weights",
+        "training_uses_the_weights",
+        "equal_weights_unchanged",
+        "single_row"
+      ]
+    },
+    "wrong-weight-inside-the-square": {
+      "kind": "wrong",
+      "about": "multiplies the difference by the weight before it is squared",
+      "fails": [
+        "loss_uses_the_weights",
+        "training_uses_the_weights",
+        "equal_weights_unchanged",
+        "single_row"
+      ]
+    },
+    "wrong-flat-target": {
+      "kind": "wrong",
+      "about": "removes the last dimension of the targets, so now targets and predictions are mixed up",
+      "fails": [
+        "loss_uses_the_weights",
+        "error_uses_the_weights",
+        "training_uses_the_weights",
+        "equal_weights_unchanged"
+      ]
+    }
+  }
+}

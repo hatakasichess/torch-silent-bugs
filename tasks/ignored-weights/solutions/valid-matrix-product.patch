@@ -1,0 +1,16 @@
+diff --git a/losses.py b/losses.py
+--- a/losses.py
++++ b/losses.py
+@@ -5,10 +5,10 @@ def gaussian_loss(mean, log_variance, targets, weights):
+     """Weighted mean of the negative log likelihood, without the constant term. Returns a scalar."""
+     squared = (targets - mean) ** 2
+     losses = 0.5 * (log_variance + squared * torch.exp(-log_variance))
+-    return (weights * losses).mean() / weights.mean()
++    return (weights @ losses).sum() / weights.sum()
+ 
+ 
+ def weighted_error(mean, targets, weights):
+     """Weighted mean of the absolute error. Returns a scalar."""
+     errors = (targets - mean).abs()
+-    return (weights * errors).mean() / weights.mean()
++    return (weights @ errors).sum() / weights.sum()
