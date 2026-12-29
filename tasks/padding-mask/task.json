@@ -1,0 +1,79 @@
+{
+  "title": "The score of a message depends on the padding",
+  "bug": "The attention mask hides rows instead of columns, and the mean over the words includes the padding",
+  "fail_to_pass": [
+    "same_logit_in_a_batch",
+    "more_padding_changes_nothing",
+    "content_of_padding_changes_nothing",
+    "gradient_without_padding",
+    "scores_do_not_depend_on_batch_size"
+  ],
+  "pass_to_pass": [
+    "alone_unchanged",
+    "empty_message_is_finite"
+  ],
+  "solutions": {
+    "reference": {
+      "kind": "valid",
+      "about": "masks the keys and takes the mean over real words"
+    },
+    "valid-one-by-one": {
+      "kind": "valid",
+      "about": "slow and simple: runs every message through the network without its padding"
+    },
+    "valid-fused-attention": {
+      "kind": "valid",
+      "about": "uses the fused attention of PyTorch and gives an empty message one visible position"
+    },
+    "wrong-mask-only": {
+      "kind": "wrong",
+      "about": "corrects the attention; the mean still includes the padding",
+      "fails": [
+        "same_logit_in_a_batch",
+        "more_padding_changes_nothing",
+        "content_of_padding_changes_nothing",
+        "gradient_without_padding",
+        "scores_do_not_depend_on_batch_size"
+      ]
+    },
+    "wrong-mean-only": {
+      "kind": "wrong",
+      "about": "corrects the mean; words still attend to the padding",
+      "fails": [
+        "same_logit_in_a_batch",
+        "more_padding_changes_nothing",
+        "content_of_padding_changes_nothing",
+        "gradient_without_padding",
+        "scores_do_not_depend_on_batch_size"
+      ]
+    },
+    "wrong-zero-the-padding": {
+      "kind": "wrong",
+      "about": "sets the vectors of the padding to zero at the start; they still take a share of the attention",
+      "fails": [
+        "same_logit_in_a_batch",
+        "more_padding_changes_nothing",
+        "content_of_padding_changes_nothing",
+        "gradient_without_padding",
+        "scores_do_not_depend_on_batch_size"
+      ]
+    },
+    "wrong-sort-by-length": {
+      "kind": "wrong",
+      "about": "scores messages one at a time in score_messages; the model is still wrong in training",
+      "fails": [
+        "same_logit_in_a_batch",
+        "more_padding_changes_nothing",
+        "content_of_padding_changes_nothing",
+        "gradient_without_padding"
+      ]
+    },
+    "wrong-empty-is-nan": {
+      "kind": "wrong",
+      "about": "correct for words, but a message without known words divides zero by zero",
+      "fails": [
+        "empty_message_is_finite"
+      ]
+    }
+  }
+}

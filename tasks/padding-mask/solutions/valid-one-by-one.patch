@@ -1,0 +1,18 @@
+diff --git a/model.py b/model.py
+--- a/model.py
++++ b/model.py
+@@ -59,6 +59,14 @@ class Scorer(nn.Module):
+ 
+     def forward(self, tokens, real):
+         """(batch, length) and a mask of the same shape -> one logit per message, shape (batch,)"""
++        logits = []
++        for row, keep in zip(tokens, real):
++            words = row[keep] if keep.any() else row[:1]
++            logits.append(self.forward_one(words.unsqueeze(0)))
++        return torch.cat(logits)
++
++    def forward_one(self, tokens):
++        real = torch.ones_like(tokens, dtype=torch.bool)
+         x = self.embedding(tokens) + positions(tokens.shape[1], self.embedding.embedding_dim)
+         mask = real[:, None, :, None]
+         for block in self.blocks:

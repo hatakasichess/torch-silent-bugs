@@ -1,0 +1,11 @@
+diff --git a/score.py b/score.py
+--- a/score.py
++++ b/score.py
+@@ -28,6 +28,7 @@ def score_messages(model, messages, batch_size=32):
+     """One score between 0 and 1 for every message, in the same order."""
+     model.eval()
+     scores = []
++    batch_size = 1  # no padding
+     for start in range(0, len(messages), batch_size):
+         tokens, real = pad([encode(message) for message in messages[start : start + batch_size]])
+         scores += model(tokens, real).sigmoid().tolist()

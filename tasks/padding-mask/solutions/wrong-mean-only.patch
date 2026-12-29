@@ -1,0 +1,11 @@
+diff --git a/model.py b/model.py
+--- a/model.py
++++ b/model.py
+@@ -64,4 +64,6 @@ class Scorer(nn.Module):
+         for block in self.blocks:
+             x = block(x, mask)
+         x = self.norm(x)
+-        return self.head(x.mean(dim=1)).squeeze(-1)
++        shown = real.unsqueeze(-1).to(x.dtype)
++        mean = (x * shown).sum(dim=1) / shown.sum(dim=1).clamp(min=1)
++        return self.head(mean).squeeze(-1)

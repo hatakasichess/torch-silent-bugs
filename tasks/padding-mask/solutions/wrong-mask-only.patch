@@ -1,0 +1,12 @@
+diff --git a/model.py b/model.py
+--- a/model.py
++++ b/model.py
+@@ -60,7 +60,7 @@ class Scorer(nn.Module):
+     def forward(self, tokens, real):
+         """(batch, length) and a mask of the same shape -> one logit per message, shape (batch,)"""
+         x = self.embedding(tokens) + positions(tokens.shape[1], self.embedding.embedding_dim)
+-        mask = real[:, None, :, None]
++        mask = real[:, None, None, :]
+         for block in self.blocks:
+             x = block(x, mask)
+         x = self.norm(x)
