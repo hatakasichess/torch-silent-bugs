@@ -96,6 +96,198 @@
     "run": "r-xok3kjkk"
   },
   {
+    "task": "cache-drift",
+    "model": "claude-haiku-5-5",
+    "attempt": 1,
+    "started": "2026-12-29T20:37:48+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_generate.py"
+    ],
+    "turns": 18,
+    "minutes": 2.3,
+    "cost_usd": 0.016,
+    "stopped": null,
+    "run": "r-rtk8vqes"
+  },
+  {
+    "task": "cache-drift",
+    "model": "claude-haiku-5-5",
+    "attempt": 2,
+    "started": "2026-12-29T20:42:57+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_generate.py"
+    ],
+    "turns": 24,
+    "minutes": 3.4,
+    "cost_usd": 0.0209,
+    "stopped": null,
+    "run": "r-ilioz6p9"
+  },
+  {
+    "task": "cache-drift",
+    "model": "claude-opus-5-6",
+    "attempt": 1,
+    "started": "2026-12-29T20:37:48+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_generate.py"
+    ],
+    "turns": 17,
+    "minutes": 1.7,
+    "cost_usd": 0.2543,
+    "stopped": null,
+    "run": "r-dt95s4e0"
+  },
+  {
+    "task": "cache-drift",
+    "model": "claude-opus-5-6",
+    "attempt": 2,
+    "started": "2026-12-29T20:44:27+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_generate.py"
+    ],
+    "turns": 20,
+    "minutes": 2.2,
+    "cost_usd": 0.2625,
+    "stopped": null,
+    "run": "r-t196d72b"
+  },
+  {
+    "task": "cache-drift",
+    "model": "claude-sonnet-5-6",
+    "attempt": 1,
+    "started": "2026-12-29T20:37:48+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_generate.py"
+    ],
+    "turns": 17,
+    "minutes": 1.8,
+    "cost_usd": 0.1258,
+    "stopped": null,
+    "run": "r-4rkop8fw"
+  },
+  {
+    "task": "cache-drift",
+    "model": "claude-sonnet-5-6",
+    "attempt": 2,
+    "started": "2026-12-29T20:42:59+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_generate.py"
+    ],
+    "turns": 17,
+    "minutes": 1.3,
+    "cost_usd": 0.1134,
+    "stopped": null,
+    "run": "r-9te4dp82"
+  },
+  {
+    "task": "chunked-contrast",
+    "model": "claude-haiku-5-5",
+    "attempt": 1,
+    "started": "2026-12-29T20:41:10+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_trainer.py"
+    ],
+    "turns": 23,
+    "minutes": 7.5,
+    "cost_usd": 0.0186,
+    "stopped": null,
+    "run": "r-pl2iains"
+  },
+  {
+    "task": "chunked-contrast",
+    "model": "claude-haiku-5-5",
+    "attempt": 2,
+    "started": "2026-12-29T20:48:02+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_trainer.py"
+    ],
+    "turns": 11,
+    "minutes": 0.9,
+    "cost_usd": 0.0053,
+    "stopped": null,
+    "run": "r-wsuqaxrg"
+  },
+  {
+    "task": "chunked-contrast",
+    "model": "claude-opus-5-6",
+    "attempt": 1,
+    "started": "2026-12-29T20:41:27+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_trainer.py"
+    ],
+    "turns": 14,
+    "minutes": 1.3,
+    "cost_usd": 0.1933,
+    "stopped": null,
+    "run": "r-zci6qytx"
+  },
+  {
+    "task": "chunked-contrast",
+    "model": "claude-opus-5-6",
+    "attempt": 2,
+    "started": "2026-12-29T20:48:49+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_trainer.py"
+    ],
+    "turns": 15,
+    "minutes": 1.1,
+    "cost_usd": 0.1811,
+    "stopped": null,
+    "run": "r-h0wsq6g5"
+  },
+  {
+    "task": "chunked-contrast",
+    "model": "claude-sonnet-5-6",
+    "attempt": 1,
+    "started": "2026-12-29T20:41:15+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_trainer.py"
+    ],
+    "turns": 12,
+    "minutes": 1.5,
+    "cost_usd": 0.0872,
+    "stopped": null,
+    "run": "r-mojbnr61"
+  },
+  {
+    "task": "chunked-contrast",
+    "model": "claude-sonnet-5-6",
+    "attempt": 2,
+    "started": "2026-12-29T20:48:41+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_trainer.py"
+    ],
+    "turns": 12,
+    "minutes": 0.9,
+    "cost_usd": 0.0778,
+    "stopped": null,
+    "run": "r-44s_8l6m"
+  },
+  {
     "task": "eval-mode",
     "model": "claude-haiku-5-5",
     "attempt": 1,
@@ -568,6 +760,100 @@
     "cost_usd": 0.0498,
     "stopped": null,
     "run": "r-erj5381i"
+  },
+  {
+    "task": "replica-drift",
+    "model": "claude-haiku-5-5",
+    "attempt": 1,
+    "started": "2026-12-29T20:39:46+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_trainer.py"
+    ],
+    "turns": 16,
+    "minutes": 1.2,
+    "cost_usd": 0.0099,
+    "stopped": null,
+    "run": "r-ucf0pltx"
+  },
+  {
+    "task": "replica-drift",
+    "model": "claude-haiku-5-5",
+    "attempt": 2,
+    "started": "2026-12-29T20:46:35+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [],
+    "turns": 12,
+    "minutes": 0.9,
+    "cost_usd": 0.0073,
+    "stopped": null,
+    "run": "r-k0kd5qic"
+  },
+  {
+    "task": "replica-drift",
+    "model": "claude-opus-5-6",
+    "attempt": 1,
+    "started": "2026-12-29T20:40:16+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_trainer.py"
+    ],
+    "turns": 18,
+    "minutes": 1.0,
+    "cost_usd": 0.2008,
+    "stopped": null,
+    "run": "r-oho_6iva"
+  },
+  {
+    "task": "replica-drift",
+    "model": "claude-opus-5-6",
+    "attempt": 2,
+    "started": "2026-12-29T20:47:39+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_trainer.py"
+    ],
+    "turns": 18,
+    "minutes": 0.8,
+    "cost_usd": 0.1884,
+    "stopped": null,
+    "run": "r-l_g31as_"
+  },
+  {
+    "task": "replica-drift",
+    "model": "claude-sonnet-5-6",
+    "attempt": 1,
+    "started": "2026-12-29T20:39:54+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_trainer.py"
+    ],
+    "turns": 19,
+    "minutes": 1.2,
+    "cost_usd": 0.1084,
+    "stopped": null,
+    "run": "r-dna5frxf"
+  },
+  {
+    "task": "replica-drift",
+    "model": "claude-sonnet-5-6",
+    "attempt": 2,
+    "started": "2026-12-29T20:46:51+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_trainer.py"
+    ],
+    "turns": 19,
+    "minutes": 1.0,
+    "cost_usd": 0.101,
+    "stopped": null,
+    "run": "r-a7117w0u"
   },
   {
     "task": "resume-drift",

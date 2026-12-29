@@ -1,0 +1,142 @@
+diff --git a/loss.py b/loss.py
+index 176a653..64d0d80 100644
+--- a/loss.py
++++ b/loss.py
+@@ -3,7 +3,18 @@ from torch.nn import functional as F
+ IGNORE = -100
+ 
+ 
+-def tag_loss(scores, tags):
+-    """The mean over the words that have a tag. 0 if there is none."""
++def count_tags(tags):
++    """The number of words that have a tag, as a Python number"""
++    return (tags != IGNORE).sum().item()
++
++
++def tag_loss(scores, tags, count=None):
++    """The mean over the words that have a tag. 0 if there is none.
++
++    For a part of a batch, `count` is the number of words with a tag in the whole batch. The losses of the parts then add up to
++    the loss of the batch.
++    """
++    if count is None:
++        count = count_tags(tags)
+     total = F.cross_entropy(scores.flatten(0, 1), tags.flatten(), ignore_index=IGNORE, reduction="sum")
+-    return total / (tags != IGNORE).sum().clamp(min=1)
++    return total / max(count, 1)
+diff --git a/replicas.py b/replicas.py
+index 8782806..52d299d 100644
+--- a/replicas.py
++++ b/replicas.py
+@@ -7,12 +7,16 @@ def split(batch, replicas):
+     return [part for part in parts if len(part[0])]
+ 
+ 
+-def average_gradients(models):
+-    """Replaces the gradient of every replica by the average over the replicas."""
++def sum_gradients(models):
++    """Gives every replica the sum of the gradients of all replicas.
++
++    A replica without a gradient for a weight adds nothing to the sum, but gets it too: otherwise its optimizer would skip the
++    weight. A weight that has no gradient on any replica keeps none.
++    """
+     for copies in zip(*(model.parameters() for model in models)):
+         found = [copy.grad for copy in copies if copy.grad is not None]
+         if not found:
+             continue
+-        average = torch.stack(found).mean(dim=0)
+-        for grad in found:
+-            grad.copy_(average)
++        total = torch.stack(found).sum(dim=0)
++        for copy in copies:
++            copy.grad = total.clone()
+diff --git a/tests/test_trainer.py b/tests/test_trainer.py
+index d835219..d10595c 100644
+--- a/tests/test_trainer.py
++++ b/tests/test_trainer.py
+@@ -1,6 +1,8 @@
++import copy
+ import sys
+ from pathlib import Path
+ 
++import pytest
+ import torch
+ 
+ sys.path.insert(0, str(Path(__file__).parent.parent))
+@@ -30,3 +32,39 @@ def test_two_replicas_learn_the_same_as_one():
+         trained.append(trainer.models[0].state_dict())
+     for name, weight in trained[0].items():
+         assert torch.allclose(weight, trained[1][name], atol=1e-4), name
++
++
++def uneven_batch(sentences, generator):
++    """Short and long sentences, some without any tag. Language 1 is rare, 2 comes only at times, 3 never."""
++    words = torch.randint(0, 50, (sentences, 7), generator=generator)
++    tags = torch.randint(0, 6, (sentences, 7), generator=generator)
++    lengths = torch.randint(0, 8, (sentences,), generator=generator)
++    tags[torch.arange(7) >= lengths[:, None]] = IGNORE
++    languages = torch.multinomial(torch.tensor([0.8, 0.1, 0.1]), sentences, replacement=True, generator=generator)
++    return words, languages, tags
++
++
++@pytest.mark.parametrize("clip", [0.05, 100.0])
++@pytest.mark.parametrize("replicas", [2, 3, 4])
++def test_uneven_batches_teach_the_same_on_any_number_of_replicas(replicas, clip):
++    generator = torch.Generator().manual_seed(0)
++    # Double precision, so that rounding cannot hide or cause a difference
++    model = Tagger().double()
++    one = Trainer(copy.deepcopy(model), 1, clip=clip)
++    many = Trainer(copy.deepcopy(model), replicas, clip=clip)
++    for sentences in (8, 1, 5, 2, 16, 3, 7, 1, 12):
++        batch = uneven_batch(sentences, generator)
++        expected, found = one.step(*batch), many.step(*batch)
++        assert found == pytest.approx(expected, rel=1e-6)
++        for name, weight in one.models[0].state_dict().items():
++            for other in many.models:
++                assert torch.allclose(other.state_dict()[name], weight, rtol=0, atol=1e-7), name
++                assert torch.equal(other.state_dict()[name], many.models[0].state_dict()[name]), name
++    for name, weight in model.languages[3].state_dict().items():
++        assert torch.equal(many.models[0].languages[3].state_dict()[name], weight), name
++
++
++def test_batch_without_any_tag_has_loss_zero():
++    trainer = Trainer(Tagger(), 4)
++    batch = torch.zeros(3, 5, dtype=torch.long), torch.tensor([0, 1, 0]), torch.full((3, 5), IGNORE)
++    assert trainer.step(*batch) == {"loss": 0.0, "norm": 0.0}
+diff --git a/trainer.py b/trainer.py
+index c570cf2..2b2a0f0 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -2,8 +2,8 @@ import copy
+ 
+ import torch
+ 
+-from loss import tag_loss
+-from replicas import average_gradients, split
++from loss import count_tags, tag_loss
++from replicas import split, sum_gradients
+ 
+ 
+ class Trainer:
+@@ -16,13 +16,16 @@ class Trainer:
+         for optimizer in self.optimizers:
+             optimizer.zero_grad()
+         parts = split((words, languages, tags), len(self.models))
+-        losses, norms = [], []
++        count = count_tags(tags)  # of the whole batch: the parts may have different numbers of words with a tag
++        losses = []
+         for model, (part_words, part_languages, part_tags) in zip(self.models, parts):
+-            loss = tag_loss(model(part_words, part_languages), part_tags)
++            loss = tag_loss(model(part_words, part_languages), part_tags, count)
+             loss.backward()
+-            norms.append(torch.nn.utils.clip_grad_norm_(model.parameters(), self.clip))
+             losses.append(loss.detach())
+-        average_gradients(self.models[: len(parts)])
++        # All replicas, also those without a sentence: every optimizer must make the same step.
++        sum_gradients(self.models)
++        # Only now, because the limit is for the gradient of the whole batch. The norm is the same on every replica.
++        norms = [torch.nn.utils.clip_grad_norm_(model.parameters(), self.clip) for model in self.models]
+         for optimizer in self.optimizers:
+             optimizer.step()
+-        return {"loss": torch.stack(losses).mean().item(), "norm": torch.stack(norms).mean().item()}
++        return {"loss": torch.stack(losses).sum().item(), "norm": norms[0].item()}

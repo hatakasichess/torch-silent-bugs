@@ -1,0 +1,140 @@
+diff --git a/cache.py b/cache.py
+index 132c30a..dc78dbe 100644
+--- a/cache.py
++++ b/cache.py
+@@ -2,22 +2,27 @@ import torch
+ 
+ 
+ class Cache:
+-    """Keys and values of every layer. Shape of each: (batch, heads, tokens seen, width per head)."""
++    """Keys and values of every layer. Shape of each: (batch, heads, tokens seen, width per head). Also which of the
++    tokens seen are real and not padding, (batch, tokens seen)."""
+ 
+-    def __init__(self, layers, limit):
++    def __init__(self, layers):
+         self.keys = [None] * layers
+         self.values = [None] * layers
+-        self.limit = limit
++        self.real = None
+ 
+     @property
+     def length(self):
+         return 0 if self.keys[0] is None else self.keys[0].shape[2]
+ 
++    def add_real(self, real):
++        """Stores which of the new tokens are real and returns this for all tokens."""
++        self.real = real if self.real is None else torch.cat([self.real, real], dim=1)
++        return self.real
++
+     def add(self, layer, keys, values):
+-        """Stores the new keys and values and returns all of this layer. The oldest make room if the cache is full."""
++        """Stores the new keys and values and returns all of this layer."""
+         if self.keys[layer] is not None:
+             keys = torch.cat([self.keys[layer], keys], dim=2)
+             values = torch.cat([self.values[layer], values], dim=2)
+-        self.keys[layer] = keys[:, :, -self.limit :]
+-        self.values[layer] = values[:, :, -self.limit :]
+-        return self.keys[layer], self.values[layer]
++        self.keys[layer], self.values[layer] = keys, values
++        return keys, values
+diff --git a/generate.py b/generate.py
+index c7a05bf..60274b1 100644
+--- a/generate.py
++++ b/generate.py
+@@ -11,14 +11,15 @@ def generate(model, prompts, max_new, stop=None, use_cache=True):
+     answers = [[] for _ in prompts]
+     done = [False] * len(prompts)
+     tokens, real = pad_left(prompts)
+-    cache = Cache(model.layers, model.context) if use_cache else None
+-    fresh = True
++    cache = Cache(model.layers) if use_cache else None
+     for _ in range(max_new):
+-        if cache is not None and not fresh:
+-            scores = model(tokens[:, -1:], cache=cache)
++        # The cache holds as long as everything fits into the context. After that the window slides with every token,
++        # and the whole window is computed again.
++        if cache is not None and tokens.shape[1] <= model.context:
++            new = tokens.shape[1] - cache.length
++            scores = model(tokens[:, -new:], real[:, -new:], cache)
+         else:
+-            scores = model(tokens[:, -model.context :], real[:, -model.context :], cache)
+-        fresh = False
++            scores = model(tokens[:, -model.context :], real[:, -model.context :])
+         newest = scores[:, -1].argmax(dim=-1)
+         for row, token in enumerate(newest.tolist()):
+             if not done[row]:
+diff --git a/model.py b/model.py
+index 1c0c0ac..d94f412 100644
+--- a/model.py
++++ b/model.py
+@@ -60,14 +60,20 @@ class GPT(nn.Module):
+         """(batch, length) -> scores of the next token, (batch, length, vocabulary).
+ 
+         `real` is false for padding, with the shape of `tokens`. With a cache, `tokens` are the ones that come after
+-        those in the cache, and they are added to it."""
++        those in the cache, and they are added to it. The cache cannot go past the context: the window would have to
++        slide, which changes the position of every token in it, so all of them have to be computed again."""
+         length = tokens.shape[1]
+-        seen = cache.length if cache is not None else 0
+-        place = torch.arange(seen, seen + length).clamp(max=self.context - 1)
++        total = length + (cache.length if cache is not None else 0)
++        if total > self.context:
++            raise ValueError(f"{total} tokens do not fit into the context of {self.context}")
++        if real is None:
++            real = torch.ones_like(tokens, dtype=torch.bool)
++        if cache is not None:
++            real = cache.add_real(real)
++        # positions count from the first real token of each row, so that padding does not move them
++        place = (real.cumsum(dim=1) - 1).clamp(min=0)[:, -length:]
+         x = self.tokens(tokens) + self.positions(place)
+-        mask = causal_mask(length, min(seen + length, self.context))
+-        if real is not None:
+-            mask = mask & real[:, None, None, :]
++        mask = causal_mask(length, total) & real[:, None, None, :]
+         for block in self.blocks:
+             x = block(x, mask, cache)
+         return self.output(self.norm(x))
+diff --git a/tests/test_generate.py b/tests/test_generate.py
+index 5fcbe14..78fedcc 100644
+--- a/tests/test_generate.py
++++ b/tests/test_generate.py
+@@ -1,6 +1,7 @@
+ import sys
+ from pathlib import Path
+ 
++import pytest
+ import torch
+ 
+ sys.path.insert(0, str(Path(__file__).parent.parent))
+@@ -27,6 +28,31 @@ def test_cache_gives_the_same_answer():
+     assert generate(model, prompts, 8, use_cache=True) == generate(model, prompts, 8, use_cache=False)
+ 
+ 
++@pytest.mark.parametrize("use_cache", [True, False])
++@pytest.mark.parametrize("lengths", [(2, 7), (3, 12, 16), (5, 23)])
++def test_batch_gives_the_same_answers(lengths, use_cache):
++    prompts = [[1 + (3 * i + n) % 19 for i in range(n)] for n in lengths]
++    model = small_model()
++    alone = [generate(model, [prompt], 8, use_cache=False)[0] for prompt in prompts]
++    assert generate(model, prompts, 8, use_cache=use_cache) == alone
++
++
++@pytest.mark.parametrize("length", [8, 9, 12, 15, 16, 17, 30])
++def test_cache_gives_the_same_scores_around_the_context(length):
++    """Compares the scores and not only the answers, which can agree by luck."""
++    model = small_model()
++    prompt = [1 + (7 * i) % 19 for i in range(length)]
++
++    def scores(use_cache):
++        seen = []
++        hook = model.register_forward_hook(lambda module, args, output: seen.append(output[:, -1]))
++        generate(model, [prompt], 8, use_cache=use_cache)
++        hook.remove()
++        return torch.cat(seen)
++
++    torch.testing.assert_close(scores(True), scores(False))
++
++
+ def test_stop():
+     model = small_model()
+     answer = generate(model, [[3, 1, 2]], 8)[0]

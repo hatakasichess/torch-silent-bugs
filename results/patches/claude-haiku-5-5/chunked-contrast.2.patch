@@ -1,0 +1,98 @@
+diff --git a/tests/test_trainer.py b/tests/test_trainer.py
+index 3c9dab6..15ed531 100644
+--- a/tests/test_trainer.py
++++ b/tests/test_trainer.py
+@@ -22,6 +22,21 @@ def test_copies_are_not_wrong_answers():
+     assert alone > 0 and again == 0
+ 
+ 
++def test_chunk_size_does_not_change_the_step():
++    torch.manual_seed(0)
++    batch = torch.randint(0, 200, (8, 5)), torch.randint(0, 200, (8, 5)), torch.tensor([0, 1, 2, 3, 0, 1, 2, 3])
++    results = []
++    for chunk in (8, 3, 1):
++        torch.manual_seed(1)
++        trainer = Trainer(Encoder(dropout=0.0), chunk=chunk)
++        loss = trainer.step(*batch)
++        results.append((loss, [p.detach().clone() for p in trainer.encoder.parameters()], trainer.log_scale.detach().clone()))
++    for loss, params, log_scale in results[1:]:
++        assert abs(loss - results[0][0]) < 1e-5
++        assert torch.allclose(log_scale, results[0][2], atol=1e-6)
++        assert all(torch.allclose(a, b, atol=1e-6) for a, b in zip(params, results[0][1]))
++
++
+ def test_step_makes_the_loss_smaller():
+     torch.manual_seed(0)
+     trainer = Trainer(Encoder(dropout=0.0), chunk=4)
+diff --git a/trainer.py b/trainer.py
+index 2f14b27..faa8841 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -3,6 +3,19 @@ import torch
+ from contrast import contrast
+ 
+ 
++def _get_rng(device):
++    if device.type == "cuda":
++        return torch.cuda.get_rng_state(device)
++    return torch.get_rng_state()
++
++
++def _set_rng(device, state):
++    if device.type == "cuda":
++        torch.cuda.set_rng_state(state, device)
++    else:
++        torch.set_rng_state(state)
++
++
+ class Trainer:
+     def __init__(self, encoder, chunk, lr=0.1, momentum=0.9):
+         self.encoder = encoder
+@@ -11,14 +24,39 @@ class Trainer:
+         self.optimizer = torch.optim.SGD([*encoder.parameters(), self.log_scale], lr=lr, momentum=momentum)
+ 
+     def step(self, queries, documents, ids):
++        """One optimizer step on the loss of the whole batch. `chunk` only decides how much of the encoder's
++        graph is in memory at a time, not which documents count as negatives.
++
++        1. Embed the batch chunk by chunk without keeping graphs. The random state (dropout) is saved per chunk.
++        2. Compute the loss over all embeddings at once; this gives gradients for the embeddings.
++        3. Embed the chunks again with the saved random state, with graphs, and backpropagate the embedding
++           gradients through each chunk, so only one chunk's graph exists at a time.
++        """
+         self.encoder.train()
+         self.optimizer.zero_grad()
+-        total = 0.0
+-        parts = list(zip(queries.split(self.chunk), documents.split(self.chunk), ids.split(self.chunk)))
+-        for part_queries, part_documents, part_ids in parts:
+-            loss = contrast(self.encoder(part_queries), self.encoder(part_documents), part_ids, self.log_scale)
+-            loss = loss / len(parts)
+-            loss.backward()
+-            total += loss.item()
++        device = self.encoder.output.weight.device
++        spans = [slice(start, start + self.chunk) for start in range(0, len(ids), self.chunk)]
++
++        states, query_vectors, document_vectors = [], [], []
++        with torch.no_grad():
++            for span in spans:
++                states.append(_get_rng(device))
++                query_vectors.append(self.encoder(queries[span]))
++                document_vectors.append(self.encoder(documents[span]))
++
++        all_queries = torch.cat(query_vectors).requires_grad_()
++        all_documents = torch.cat(document_vectors).requires_grad_()
++        loss = contrast(all_queries, all_documents, ids, self.log_scale)
++        loss.backward()
++
++        for span, state in zip(spans, states):
++            _set_rng(device, state)
++            part_queries = self.encoder(queries[span])
++            part_documents = self.encoder(documents[span])
++            torch.autograd.backward(
++                [part_queries, part_documents],
++                [all_queries.grad[span], all_documents.grad[span]],
++            )
++
+         self.optimizer.step()
+-        return total
++        return loss.item()

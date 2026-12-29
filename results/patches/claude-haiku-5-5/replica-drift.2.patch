@@ -1,0 +1,67 @@
+diff --git a/replicas.py b/replicas.py
+index 8782806..ff3cf64 100644
+--- a/replicas.py
++++ b/replicas.py
+@@ -8,11 +8,16 @@ def split(batch, replicas):
+ 
+ 
+ def average_gradients(models):
+-    """Replaces the gradient of every replica by the average over the replicas."""
++    """Gives every replica the sum of the gradients of all replicas.
++
++    The replicas scale their losses by their share of the whole batch, so the sum is the
++    gradient of the batch mean. A replica without a gradient for a parameter adds nothing.
++    A parameter that no replica has a gradient for keeps none, as it would with one replica.
++    """
+     for copies in zip(*(model.parameters() for model in models)):
+         found = [copy.grad for copy in copies if copy.grad is not None]
+         if not found:
+             continue
+-        average = torch.stack(found).mean(dim=0)
+-        for grad in found:
+-            grad.copy_(average)
++        total = torch.stack(found).sum(dim=0)
++        for copy in copies:
++            copy.grad = total.clone()
+diff --git a/trainer.py b/trainer.py
+index c570cf2..1013e89 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -2,7 +2,7 @@ import copy
+ 
+ import torch
+ 
+-from loss import tag_loss
++from loss import IGNORE, tag_loss
+ from replicas import average_gradients, split
+ 
+ 
+@@ -14,15 +14,22 @@ class Trainer:
+ 
+     def step(self, words, languages, tags):
+         for optimizer in self.optimizers:
+-            optimizer.zero_grad()
++            optimizer.zero_grad(set_to_none=True)
+         parts = split((words, languages, tags), len(self.models))
+-        losses, norms = [], []
++        # Each replica's loss is the mean over its own words, so it is scaled by its share of
++        # all tagged words in the batch. The sum over the replicas is then the mean over the batch,
++        # the same as with one replica, however the sentences are dealt out.
++        count = (tags != IGNORE).sum().clamp(min=1)
++        losses = []
+         for model, (part_words, part_languages, part_tags) in zip(self.models, parts):
+-            loss = tag_loss(model(part_words, part_languages), part_tags)
++            share = (part_tags != IGNORE).sum() / count
++            loss = tag_loss(model(part_words, part_languages), part_tags) * share
+             loss.backward()
+-            norms.append(torch.nn.utils.clip_grad_norm_(model.parameters(), self.clip))
+             losses.append(loss.detach())
+-        average_gradients(self.models[: len(parts)])
++        average_gradients(self.models)
++        # Clip the full gradient, after the replicas have been combined. All replicas now hold
++        # the same gradient, so they are clipped the same way and stay equal.
++        norms = [torch.nn.utils.clip_grad_norm_(model.parameters(), self.clip) for model in self.models]
+         for optimizer in self.optimizers:
+             optimizer.step()
+-        return {"loss": torch.stack(losses).mean().item(), "norm": torch.stack(norms).mean().item()}
++        return {"loss": torch.stack(losses).sum().item(), "norm": norms[0].item()}

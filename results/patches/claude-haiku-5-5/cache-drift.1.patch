@@ -1,0 +1,92 @@
+diff --git a/generate.py b/generate.py
+index c7a05bf..a869443 100644
+--- a/generate.py
++++ b/generate.py
+@@ -12,13 +12,15 @@ def generate(model, prompts, max_new, stop=None, use_cache=True):
+     done = [False] * len(prompts)
+     tokens, real = pad_left(prompts)
+     cache = Cache(model.layers, model.context) if use_cache else None
+-    fresh = True
+     for _ in range(max_new):
+-        if cache is not None and not fresh:
+-            scores = model(tokens[:, -1:], cache=cache)
++        # The padded width is the length of the longest text, so it is at most the context while every text fits.
++        # Once a text is longer, its window slides and the positions of the cached tokens change: no cache from then on.
++        if cache is not None and tokens.shape[1] > model.context:
++            cache = None
++        if cache is not None:
++            scores = model(tokens[:, cache.length :], real, cache)
+         else:
+-            scores = model(tokens[:, -model.context :], real[:, -model.context :], cache)
+-        fresh = False
++            scores = model(tokens[:, -model.context :], real[:, -model.context :])
+         newest = scores[:, -1].argmax(dim=-1)
+         for row, token in enumerate(newest.tolist()):
+             if not done[row]:
+diff --git a/model.py b/model.py
+index 1c0c0ac..9842eed 100644
+--- a/model.py
++++ b/model.py
+@@ -59,15 +59,18 @@ class GPT(nn.Module):
+     def forward(self, tokens, real=None, cache=None):
+         """(batch, length) -> scores of the next token, (batch, length, vocabulary).
+ 
+-        `real` is false for padding, with the shape of `tokens`. With a cache, `tokens` are the ones that come after
+-        those in the cache, and they are added to it."""
++        `real` is false for padding. It covers every token of every text, the ones in the cache first, so its shape is
++        (batch, seen + length). Without it, all tokens are real. With a cache, `tokens` are the ones that come after
++        those in the cache, and they are added to it. The positions count the real tokens of each text from 0, so the
++        padding next to a text does not change its answer."""
+         length = tokens.shape[1]
+         seen = cache.length if cache is not None else 0
+-        place = torch.arange(seen, seen + length).clamp(max=self.context - 1)
++        total = seen + length
++        if real is None:
++            real = torch.ones(tokens.shape[0], total, dtype=torch.bool)
++        place = (real.long().cumsum(dim=1) - 1).clamp(min=0, max=self.context - 1)[:, -length:]
+         x = self.tokens(tokens) + self.positions(place)
+-        mask = causal_mask(length, min(seen + length, self.context))
+-        if real is not None:
+-            mask = mask & real[:, None, None, :]
++        mask = causal_mask(length, total) & real[:, None, None, :]
+         for block in self.blocks:
+             x = block(x, mask, cache)
+         return self.output(self.norm(x))
+diff --git a/tests/test_generate.py b/tests/test_generate.py
+index 5fcbe14..ff22b52 100644
+--- a/tests/test_generate.py
++++ b/tests/test_generate.py
+@@ -27,6 +27,33 @@ def test_cache_gives_the_same_answer():
+     assert generate(model, prompts, 8, use_cache=True) == generate(model, prompts, 8, use_cache=False)
+ 
+ 
++def reference(model, prompt, max_new):
++    """The definition in the README: one text at a time, its last `context` tokens at the positions 0, 1, 2, ..."""
++    text, answer = list(prompt), []
++    for _ in range(max_new):
++        scores = model(torch.tensor([text[-model.context :]]))
++        answer.append(scores[0, -1].argmax().item())
++        text.append(answer[-1])
++    return answer
++
++
++def test_batch_gives_the_same_answer_as_alone():
++    prompts = [[3, 1, 2], [1, 2, 3, 4, 5, 6, 7, 8, 9], [9, 8], [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]]
++    model = small_model()
++    batch = generate(model, prompts, 6)
++    for prompt, answer in zip(prompts, batch):
++        assert answer == generate(model, [prompt], 6)[0] == reference(model, prompt, 6)
++
++
++def test_cache_gives_the_same_answer_when_texts_outgrow_the_context():
++    prompts = [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], [2, 3], [5, 6, 7]]
++    for seed in range(20):
++        torch.manual_seed(seed)
++        model = GPT(vocabulary=20, width=16, heads=2, layers=2, context=16)
++        for use_cache in (True, False):
++            assert generate(model, prompts, 8, use_cache=use_cache) == [reference(model, p, 8) for p in prompts]
++
++
+ def test_stop():
+     model = small_model()
+     answer = generate(model, [[3, 1, 2]], 8)[0]

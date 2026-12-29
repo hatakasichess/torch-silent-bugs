@@ -1,0 +1,123 @@
+diff --git a/tests/test_trainer.py b/tests/test_trainer.py
+index 3c9dab6..10df3f1 100644
+--- a/tests/test_trainer.py
++++ b/tests/test_trainer.py
+@@ -1,6 +1,8 @@
++import copy
+ import sys
+ from pathlib import Path
+ 
++import pytest
+ import torch
+ 
+ sys.path.insert(0, str(Path(__file__).parent.parent))
+@@ -28,3 +30,71 @@ def test_step_makes_the_loss_smaller():
+     batch = torch.randint(0, 200, (8, 5)), torch.randint(0, 200, (8, 5)), torch.arange(8)
+     losses = [trainer.step(*batch) for _ in range(20)]
+     assert losses[-1] < losses[0]
++
++
++def make_batch(pairs):
++    ids = torch.arange(pairs) % 5  # some documents are in the batch several times
++    return torch.randint(0, 200, (pairs, 6)), torch.randint(0, 200, (5, 4))[ids], ids
++
++
++@pytest.mark.parametrize("pairs", [1, 7, 8])
++@pytest.mark.parametrize("chunk", [1, 2, 3, 8, 20])
++def test_chunk_does_not_change_the_result(pairs, chunk):
++    torch.manual_seed(0)
++    batch = make_batch(pairs)
++    encoder = Encoder(dropout=0.0).double()
++    trainer = Trainer(copy.deepcopy(encoder), chunk)
++    log_scale = torch.nn.Parameter(trainer.log_scale.detach().clone())
++    parameters = [*encoder.parameters(), log_scale]
++    optimizer = torch.optim.SGD(parameters, lr=0.1, momentum=0.9)
++    for _ in range(3):
++        optimizer.zero_grad()
++        loss = contrast(encoder(batch[0]), encoder(batch[1]), batch[2], log_scale)
++        loss.backward()
++        optimizer.step()
++        assert trainer.step(*batch) == pytest.approx(loss.item(), abs=1e-10)
++    for ours, expected in zip([*trainer.encoder.parameters(), trainer.log_scale], parameters):
++        assert torch.allclose(ours, expected, rtol=0, atol=1e-10)
++
++
++def test_one_dropout_mask_per_text_and_step():
++    torch.manual_seed(0)
++    trainer = Trainer(Encoder(dropout=0.5), chunk=3, lr=0.0)
++    kept, dropped = [], []
++    trainer.encoder.register_forward_hook(
++        lambda module, inputs, output: (kept if output.requires_grad else dropped).append(output.detach().clone()))
++    text = torch.randint(0, 200, (1, 6)).expand(7, 6)
++    for _ in range(2):
++        trainer.step(text, text, torch.arange(7))
++    kept, dropped = torch.cat(kept), torch.cat(dropped)
++    assert torch.equal(kept, dropped)
++    # 2 steps with 7 queries and 7 documents, always the same words: only the masks make them different
++    assert len(kept.unique(dim=0)) == 28
++
++
++def test_backward_results_are_kept_for_one_chunk_only():
++    trainer = Trainer(Encoder(), chunk=2)
++    alive, most = 0, 0
++
++    class Kept:
++        def __init__(self, tensor):
++            nonlocal alive, most
++            self.tensor = tensor
++            alive += 1
++            most = max(most, alive)
++
++        def __del__(self):
++            nonlocal alive
++            alive -= 1
++
++    def most_kept(pairs):
++        nonlocal most
++        most = 0
++        # Only what the encoder keeps: the word vectors have three dimensions, (texts, words, width)
++        pack = lambda tensor: Kept(tensor) if tensor.dim() == 3 else tensor
++        unpack = lambda kept: kept.tensor if isinstance(kept, Kept) else kept
++        with torch.autograd.graph.saved_tensors_hooks(pack, unpack):
++            trainer.step(*make_batch(pairs))
++        return most
++
++    assert 0 < most_kept(12) <= most_kept(2)
+diff --git a/trainer.py b/trainer.py
+index 2f14b27..4921412 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -11,14 +11,25 @@ class Trainer:
+         self.optimizer = torch.optim.SGD([*encoder.parameters(), self.log_scale], lr=lr, momentum=momentum)
+ 
+     def step(self, queries, documents, ids):
++        """The loss needs the vectors of the whole batch, but the encoder can keep its results for `backward` only for
++        one chunk. So encode everything without keeping them, get the gradient of the loss for the vectors, then encode
++        chunk by chunk again and pass that gradient on to the encoder."""
+         self.encoder.train()
+         self.optimizer.zero_grad()
+-        total = 0.0
+-        parts = list(zip(queries.split(self.chunk), documents.split(self.chunk), ids.split(self.chunk)))
+-        for part_queries, part_documents, part_ids in parts:
+-            loss = contrast(self.encoder(part_queries), self.encoder(part_documents), part_ids, self.log_scale)
+-            loss = loss / len(parts)
+-            loss.backward()
+-            total += loss.item()
++        parts = [*queries.split(self.chunk), *documents.split(self.chunk)]
++
++        random_state = torch.get_rng_state()
++        with torch.no_grad():
++            vectors = torch.cat([self.encoder(part) for part in parts])
++        vectors.requires_grad_()
++        loss = contrast(vectors[:len(queries)], vectors[len(queries):], ids, self.log_scale)
++        loss.backward()
++
++        # The same parts in the same order draw the same dropout masks again, and leave the generator where the first
++        # pass left it, so the next step gets new masks.
++        torch.set_rng_state(random_state)
++        gradients = vectors.grad.split([len(part) for part in parts])
++        for part, gradient in zip(parts, gradients):
++            self.encoder(part).backward(gradient)
+         self.optimizer.step()
+-        return total
++        return loss.item()

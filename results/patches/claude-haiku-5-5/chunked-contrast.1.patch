@@ -1,0 +1,85 @@
+diff --git a/tests/test_trainer.py b/tests/test_trainer.py
+index 3c9dab6..17d2fe2 100644
+--- a/tests/test_trainer.py
++++ b/tests/test_trainer.py
+@@ -22,6 +22,21 @@ def test_copies_are_not_wrong_answers():
+     assert alone > 0 and again == 0
+ 
+ 
++def test_result_does_not_depend_on_chunk():
++    batch = torch.randint(0, 200, (7, 5)), torch.randint(0, 200, (7, 5)), torch.tensor([0, 1, 2, 0, 3, 4, 2])
++    results = []
++    for chunk in [1, 3, 7]:
++        torch.manual_seed(0)
++        trainer = Trainer(Encoder(dropout=0.1), chunk=chunk)
++        torch.manual_seed(1)
++        loss = trainer.step(*batch)
++        params = torch.cat([p.detach().flatten() for p in trainer.encoder.parameters()])
++        results.append((loss, params))
++    for loss, params in results[1:]:
++        assert abs(loss - results[0][0]) < 1e-5
++        assert torch.allclose(params, results[0][1], atol=1e-6)
++
++
+ def test_step_makes_the_loss_smaller():
+     torch.manual_seed(0)
+     trainer = Trainer(Encoder(dropout=0.0), chunk=4)
+diff --git a/trainer.py b/trainer.py
+index 2f14b27..cd2ba39 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -13,12 +13,46 @@ class Trainer:
+     def step(self, queries, documents, ids):
+         self.encoder.train()
+         self.optimizer.zero_grad()
+-        total = 0.0
+-        parts = list(zip(queries.split(self.chunk), documents.split(self.chunk), ids.split(self.chunk)))
+-        for part_queries, part_documents, part_ids in parts:
+-            loss = contrast(self.encoder(part_queries), self.encoder(part_documents), part_ids, self.log_scale)
+-            loss = loss / len(parts)
+-            loss.backward()
+-            total += loss.item()
++        count = len(ids)
++        # Every text gets its own dropout seed. The mask of a text then depends only on its seed, not on how the batch
++        # is cut into chunks, so the result does not depend on `chunk`.
++        base = int(torch.randint(0, 2**62, (1,)).item())
++        query_seeds = [base + i for i in range(count)]
++        document_seeds = [base + count + i for i in range(count)]
++
++        # Pass 1: the vectors of the whole batch, without keeping any graph. The vectors are small.
++        with torch.no_grad():
++            query_vectors = self._encode(queries, query_seeds)
++            document_vectors = self._encode(documents, document_seeds)
++        query_vectors.requires_grad_()
++        document_vectors.requires_grad_()
++        # The loss over the whole batch. Its graph only reaches the vectors and log_scale, not the encoder.
++        loss = contrast(query_vectors, document_vectors, ids, self.log_scale)
++        loss.backward()
++
++        # Pass 2: run the encoder again chunk by chunk, with graph, and pass on the gradient of the vectors from pass 1.
++        # The same seeds give the same dropout masks as in pass 1.
++        for start in range(0, count, self.chunk):
++            end = start + self.chunk
++            part_queries = self._encode(queries[start:end], query_seeds[start:end])
++            part_documents = self._encode(documents[start:end], document_seeds[start:end])
++            torch.autograd.backward(
++                [part_queries, part_documents],
++                [query_vectors.grad[start:end], document_vectors.grad[start:end]],
++            )
+         self.optimizer.step()
+-        return total
++        return loss.item()
++
++    def _encode(self, texts, seeds):
++        """Encode each text on its own, with its own seed for the dropout. The random state is restored afterwards, so a
++        step still advances the global random state as before."""
++        on_cuda = next(self.encoder.parameters()).is_cuda
++        vectors = []
++        for text, seed in zip(texts, seeds):
++            # torch.manual_seed would also seed every other backend, which is slow, so seed only what dropout uses.
++            with torch.random.fork_rng(devices=[torch.cuda.current_device()] if on_cuda else []):
++                torch.default_generator.manual_seed(seed)
++                if on_cuda:
++                    torch.cuda.manual_seed(seed)
++                vectors.append(self.encoder(text[None])[0])
++        return torch.stack(vectors)

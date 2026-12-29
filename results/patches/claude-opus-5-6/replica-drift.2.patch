@@ -1,0 +1,133 @@
+diff --git a/loss.py b/loss.py
+index 176a653..9925cfd 100644
+--- a/loss.py
++++ b/loss.py
+@@ -3,7 +3,15 @@ from torch.nn import functional as F
+ IGNORE = -100
+ 
+ 
+-def tag_loss(scores, tags):
+-    """The mean over the words that have a tag. 0 if there is none."""
++def count_tags(tags):
++    """The number of words that have a tag, but at least 1, to divide by."""
++    return (tags != IGNORE).sum().clamp(min=1)
++
++
++def tag_loss(scores, tags, count=None):
++    """The mean over the words that have a tag. 0 if there is none.
++
++    For a part of a batch, `count` is the `count_tags` of the whole batch. The losses of the parts then add up to that of the batch.
++    """
+     total = F.cross_entropy(scores.flatten(0, 1), tags.flatten(), ignore_index=IGNORE, reduction="sum")
+-    return total / (tags != IGNORE).sum().clamp(min=1)
++    return total / (count_tags(tags) if count is None else count)
+diff --git a/replicas.py b/replicas.py
+index 8782806..e9cd62b 100644
+--- a/replicas.py
++++ b/replicas.py
+@@ -7,12 +7,16 @@ def split(batch, replicas):
+     return [part for part in parts if len(part[0])]
+ 
+ 
+-def average_gradients(models):
+-    """Replaces the gradient of every replica by the average over the replicas."""
++def sum_gradients(models):
++    """Gives every replica the sum of the gradients of all replicas.
++
++    A replica without a gradient, because it had no sentence of that language or none at all, gets the sum too. Only a weight that has
++    no gradient on any replica stays without one.
++    """
+     for copies in zip(*(model.parameters() for model in models)):
+         found = [copy.grad for copy in copies if copy.grad is not None]
+         if not found:
+             continue
+-        average = torch.stack(found).mean(dim=0)
+-        for grad in found:
+-            grad.copy_(average)
++        total = torch.stack(found).sum(dim=0)
++        for copy in copies:
++            copy.grad = total.clone()  # a tensor of its own, because clipping changes it in place
+diff --git a/tests/test_trainer.py b/tests/test_trainer.py
+index d835219..ab8848e 100644
+--- a/tests/test_trainer.py
++++ b/tests/test_trainer.py
+@@ -1,6 +1,8 @@
++import copy
+ import sys
+ from pathlib import Path
+ 
++import pytest
+ import torch
+ 
+ sys.path.insert(0, str(Path(__file__).parent.parent))
+@@ -17,6 +19,34 @@ def test_loss_ignores_words_without_a_tag():
+     assert torch.allclose(tag_loss(scores, tags), right)
+ 
+ 
++def uneven_batch(sentences):
++    """Sentences of different lengths, one without any tag. Language 2 has one sentence, language 3 has none."""
++    words, tags = torch.randint(0, 50, (sentences, 8)), torch.randint(0, 6, (sentences, 8))
++    lengths = torch.arange(sentences) * 5 % 9
++    lengths[0] = 8
++    tags[torch.arange(8) >= lengths[:, None]] = IGNORE
++    languages = torch.arange(sentences) % 2
++    languages[-1] = 2
++    return words, languages, tags
++
++
++@pytest.mark.parametrize("clip", [0.05, 100.0])
++@pytest.mark.parametrize("replicas", [2, 3, 4, 7])
++def test_number_of_replicas_changes_nothing(replicas, clip):
++    torch.manual_seed(0)
++    # Fewer sentences than replicas, a batch without any tag, and full batches
++    batches = [uneven_batch(sentences) for sentences in (10, 1, 2, 9, 3, 16)]
++    batches.insert(3, (batches[0][0], batches[0][1], torch.full_like(batches[0][2], IGNORE)))
++    model = Tagger().double()  # so that rounding cannot hide or cause a difference
++    one, many = Trainer(copy.deepcopy(model), 1, clip=clip), Trainer(copy.deepcopy(model), replicas, clip=clip)
++    for batch in batches:
++        assert many.step(*batch) == pytest.approx(one.step(*batch), rel=1e-9, abs=1e-12)
++        for replica in many.models:
++            for name, weight in one.models[0].state_dict().items():
++                assert torch.allclose(replica.state_dict()[name], weight, rtol=0, atol=1e-8), name
++                assert torch.equal(replica.state_dict()[name], many.models[0].state_dict()[name]), name
++
++
+ def test_two_replicas_learn_the_same_as_one():
+     torch.manual_seed(0)
+     words, tags = torch.randint(0, 50, (8, 5)), torch.randint(0, 6, (8, 5))
+diff --git a/trainer.py b/trainer.py
+index c570cf2..7d71111 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -2,8 +2,8 @@ import copy
+ 
+ import torch
+ 
+-from loss import tag_loss
+-from replicas import average_gradients, split
++from loss import count_tags, tag_loss
++from replicas import split, sum_gradients
+ 
+ 
+ class Trainer:
+@@ -16,13 +16,15 @@ class Trainer:
+         for optimizer in self.optimizers:
+             optimizer.zero_grad()
+         parts = split((words, languages, tags), len(self.models))
+-        losses, norms = [], []
++        count = count_tags(tags)  # of the whole batch: the parts can have different numbers of words with a tag
++        losses = []
+         for model, (part_words, part_languages, part_tags) in zip(self.models, parts):
+-            loss = tag_loss(model(part_words, part_languages), part_tags)
++            loss = tag_loss(model(part_words, part_languages), part_tags, count)
+             loss.backward()
+-            norms.append(torch.nn.utils.clip_grad_norm_(model.parameters(), self.clip))
+             losses.append(loss.detach())
+-        average_gradients(self.models[: len(parts)])
++        sum_gradients(self.models)  # also those without a sentence, or their weights would stay behind
++        # Clip only now: the limit is for the gradient of the whole batch. It is the same on every replica, and so is the norm.
++        norms = [torch.nn.utils.clip_grad_norm_(model.parameters(), self.clip) for model in self.models]
+         for optimizer in self.optimizers:
+             optimizer.step()
+-        return {"loss": torch.stack(losses).mean().item(), "norm": torch.stack(norms).mean().item()}
++        return {"loss": torch.stack(losses).sum().item(), "norm": norms[0].item()}

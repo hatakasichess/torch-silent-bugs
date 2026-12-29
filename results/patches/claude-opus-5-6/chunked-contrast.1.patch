@@ -1,0 +1,138 @@
+diff --git a/tests/test_trainer.py b/tests/test_trainer.py
+index 3c9dab6..7b17fd3 100644
+--- a/tests/test_trainer.py
++++ b/tests/test_trainer.py
+@@ -1,6 +1,8 @@
++import copy
+ import sys
+ from pathlib import Path
+ 
++import pytest
+ import torch
+ 
+ sys.path.insert(0, str(Path(__file__).parent.parent))
+@@ -22,6 +24,77 @@ def test_copies_are_not_wrong_answers():
+     assert alone > 0 and again == 0
+ 
+ 
++def make_batch(pairs):
++    ids = torch.arange(pairs)
++    ids[-1] = 0  # a copy, in another chunk than the first pair
++    documents = torch.randint(0, 200, (pairs, 5))[ids]
++    return torch.randint(0, 200, (pairs, 5)), documents, ids
++
++
++@pytest.mark.parametrize("dropout", [0.0, 0.3])
++@pytest.mark.parametrize("pairs, chunk", [(1, 4), (7, 1), (7, 3), (8, 4), (8, 8), (8, 20)])
++def test_step_has_the_gradient_of_the_whole_batch(pairs, chunk, dropout):
++    torch.manual_seed(0)
++    trainer = Trainer(Encoder(dropout=dropout).double(), chunk)
++    whole = copy.deepcopy(trainer.encoder)
++    log_scale = trainer.log_scale.detach().clone().requires_grad_()
++    queries, documents, ids = make_batch(pairs)
++
++    # The same masks as in the step, with one graph for the whole batch. Two steps: the second needs new masks.
++    for _ in range(2):
++        whole.load_state_dict(trainer.encoder.state_dict())
++        log_scale.data.copy_(trainer.log_scale.data)
++        whole.zero_grad()
++        log_scale.grad = None
++        state = torch.get_rng_state()
++        vectors = [(whole(q), whole(d)) for q, d in zip(queries.split(chunk), documents.split(chunk))]
++        loss = contrast(torch.cat([q for q, _ in vectors]), torch.cat([d for _, d in vectors]), ids, log_scale)
++        loss.backward()
++        after = torch.get_rng_state()
++
++        torch.set_rng_state(state)
++        assert trainer.step(queries, documents, ids) == pytest.approx(loss.item())
++        assert torch.equal(torch.get_rng_state(), after)
++        assert dropout == 0 or not torch.equal(state, after)
++        torch.testing.assert_close(trainer.log_scale.grad, log_scale.grad)
++        for ours, right in zip(trainer.encoder.parameters(), whole.parameters()):
++            torch.testing.assert_close(ours.grad, right.grad)
++
++
++def test_result_does_not_depend_on_chunk():
++    torch.manual_seed(0)
++    encoder, batch = Encoder(dropout=0.0).double(), make_batch(10)
++    results = []
++    for chunk in (10, 4, 1):
++        trainer = Trainer(copy.deepcopy(encoder), chunk)
++        losses = [trainer.step(*batch) for _ in range(5)]
++        results.append([torch.tensor(losses), trainer.log_scale.detach(), *trainer.encoder.state_dict().values()])
++    for result in results[1:]:
++        torch.testing.assert_close(result, results[0])
++
++
++def test_graphs_exist_for_at_most_chunk_pairs():
++    trainer = Trainer(Encoder(), chunk=3)
++    alive, most = 0, 0
++
++    def forward(module, inputs, output):
++        nonlocal alive, most
++        if output.requires_grad:
++            texts = len(output)
++            alive += texts
++            most = max(most, alive)
++
++            def backward(grad):
++                nonlocal alive
++                alive -= texts
++
++            output.register_hook(backward)
++
++    trainer.encoder.register_forward_hook(forward)
++    trainer.step(*make_batch(10))
++    assert alive == 0 and 0 < most <= 2 * 3
++
++
+ def test_step_makes_the_loss_smaller():
+     torch.manual_seed(0)
+     trainer = Trainer(Encoder(dropout=0.0), chunk=4)
+diff --git a/trainer.py b/trainer.py
+index 2f14b27..379c75a 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -11,14 +11,34 @@ class Trainer:
+         self.optimizer = torch.optim.SGD([*encoder.parameters(), self.log_scale], lr=lr, momentum=momentum)
+ 
+     def step(self, queries, documents, ids):
++        """One step with the loss of the whole batch. Only `chunk` pairs at a time are encoded with a graph for `backward`."""
+         self.encoder.train()
+         self.optimizer.zero_grad()
+-        total = 0.0
+-        parts = list(zip(queries.split(self.chunk), documents.split(self.chunk), ids.split(self.chunk)))
+-        for part_queries, part_documents, part_ids in parts:
+-            loss = contrast(self.encoder(part_queries), self.encoder(part_documents), part_ids, self.log_scale)
+-            loss = loss / len(parts)
+-            loss.backward()
+-            total += loss.item()
++        parts = list(zip(queries.split(self.chunk), documents.split(self.chunk)))
++
++        # First pass: the vectors of the whole batch, without a graph.
++        states, query_vectors, document_vectors = [], [], []
++        with torch.no_grad():
++            for part_queries, part_documents in parts:
++                states.append(torch.get_rng_state())
++                query_vectors.append(self.encoder(part_queries))
++                document_vectors.append(self.encoder(part_documents))
++        query_vectors = torch.cat(query_vectors).requires_grad_()
++        document_vectors = torch.cat(document_vectors).requires_grad_()
++
++        # The gradient of the whole loss for log_scale and for the vectors.
++        loss = contrast(query_vectors, document_vectors, ids, self.log_scale)
++        loss.backward()
++
++        # Second pass: from the vectors to the encoder. The random state of the first pass brings back the same dropout
++        # masks. The last part ends in the state in which the first pass ended, so the next step gets new masks.
++        query_grads = query_vectors.grad.split(self.chunk)
++        document_grads = document_vectors.grad.split(self.chunk)
++        for (part_queries, part_documents), state, query_grad, document_grad in zip(
++            parts, states, query_grads, document_grads
++        ):
++            torch.set_rng_state(state)
++            self.encoder(part_queries).backward(query_grad)
++            self.encoder(part_documents).backward(document_grad)
+         self.optimizer.step()
+-        return total
++        return loss.item()

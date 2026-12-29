@@ -1,0 +1,96 @@
+diff --git a/tests/test_trainer.py b/tests/test_trainer.py
+index 3c9dab6..2143859 100644
+--- a/tests/test_trainer.py
++++ b/tests/test_trainer.py
+@@ -1,6 +1,7 @@
+ import sys
+ from pathlib import Path
+ 
++import pytest
+ import torch
+ 
+ sys.path.insert(0, str(Path(__file__).parent.parent))
+@@ -22,6 +23,43 @@ def test_copies_are_not_wrong_answers():
+     assert alone > 0 and again == 0
+ 
+ 
++@pytest.mark.parametrize("chunk", [1, 3, 4])
++def test_chunk_does_not_change_the_step(chunk):
++    ids = torch.tensor([0, 1, 2, 3, 4, 5, 6, 0])  # a copy that lands in another chunk
++    generator = torch.Generator().manual_seed(0)
++    batch = [torch.randint(0, 200, (8, 5), generator=generator) for _ in range(2)] + [ids]
++    results = []
++    for size in (8, chunk):
++        torch.manual_seed(0)
++        trainer = Trainer(Encoder(dropout=0.0).double(), chunk=size)
++        loss = trainer.step(*batch)
++        results.append((loss, [*trainer.encoder.parameters(), trainer.log_scale]))
++    assert results[0][0] == pytest.approx(results[1][0])
++    for whole, parts in zip(results[0][1], results[1][1]):
++        assert torch.allclose(whole, parts)
++
++
++def test_gradients_are_those_of_the_dropout_masks_of_the_loss():
++    torch.manual_seed(0)
++    trainer = Trainer(Encoder(dropout=0.5).double(), chunk=3, lr=0.0)
++    queries, documents = torch.randint(0, 200, (8, 5)), torch.randint(0, 200, (8, 5))
++    ids = torch.arange(8)
++    state = torch.get_rng_state()
++    trainer.step(queries, documents, ids)
++    after = torch.get_rng_state()
++    parameters = [*trainer.encoder.parameters(), trainer.log_scale]
++    gradients = [p.grad.clone() for p in parameters]
++
++    # the same masks, with all graphs kept
++    torch.set_rng_state(state)
++    vectors = [(trainer.encoder(q), trainer.encoder(d)) for q, d in zip(queries.split(3), documents.split(3))]
++    assert torch.equal(torch.get_rng_state(), after)
++    all_queries, all_documents = (torch.cat(side) for side in zip(*vectors))
++    expected = torch.autograd.grad(contrast(all_queries, all_documents, ids, trainer.log_scale), parameters)
++    for gradient, wanted in zip(gradients, expected):
++        assert torch.allclose(gradient, wanted)
++
++
+ def test_step_makes_the_loss_smaller():
+     torch.manual_seed(0)
+     trainer = Trainer(Encoder(dropout=0.0), chunk=4)
+diff --git a/trainer.py b/trainer.py
+index 2f14b27..74be866 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -13,12 +13,27 @@ class Trainer:
+     def step(self, queries, documents, ids):
+         self.encoder.train()
+         self.optimizer.zero_grad()
+-        total = 0.0
+-        parts = list(zip(queries.split(self.chunk), documents.split(self.chunk), ids.split(self.chunk)))
+-        for part_queries, part_documents, part_ids in parts:
+-            loss = contrast(self.encoder(part_queries), self.encoder(part_documents), part_ids, self.log_scale)
+-            loss = loss / len(parts)
+-            loss.backward()
+-            total += loss.item()
++        parts = list(zip(queries.split(self.chunk), documents.split(self.chunk)))
++
++        # Every pair has to be compared with the whole batch, so the loss needs all vectors at once. First encode
++        # them without the graphs, which are what takes the memory.
++        states, vectors = [], []
++        with torch.no_grad():
++            for part_queries, part_documents in parts:
++                states.append(torch.get_rng_state())
++                vectors.append((self.encoder(part_queries), self.encoder(part_documents)))
++
++        # The loss of the whole batch, and its gradient for every vector (and for log_scale)
++        all_queries, all_documents = (torch.cat(side).requires_grad_() for side in zip(*vectors))
++        loss = contrast(all_queries, all_documents, ids, self.log_scale)
++        loss.backward()
++
++        # Encode each part again, now with a graph, and pass the gradients of its vectors on to the encoder. The
++        # random state is restored so that dropout does the same as the first time.
++        gradients = zip(all_queries.grad.split(self.chunk), all_documents.grad.split(self.chunk))
++        for (part_queries, part_documents), state, gradient in zip(parts, states, gradients):
++            torch.set_rng_state(state)
++            torch.autograd.backward([self.encoder(part_queries), self.encoder(part_documents)], gradient)
++
+         self.optimizer.step()
+-        return total
++        return loss.item()

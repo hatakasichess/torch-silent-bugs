@@ -1,0 +1,188 @@
+diff --git a/cache.py b/cache.py
+index 132c30a..894ba5c 100644
+--- a/cache.py
++++ b/cache.py
+@@ -2,22 +2,37 @@ import torch
+ 
+ 
+ class Cache:
+-    """Keys and values of every layer. Shape of each: (batch, heads, tokens seen, width per head)."""
++    """Keys and values of every layer. Shape of each: (batch, heads, tokens seen, width per head).
++
++    `real`, (batch, tokens seen), is false for the tokens that are padding."""
+ 
+     def __init__(self, layers, limit):
+         self.keys = [None] * layers
+         self.values = [None] * layers
++        self.real = None
+         self.limit = limit
+ 
+-    @property
+-    def length(self):
+-        return 0 if self.keys[0] is None else self.keys[0].shape[2]
++    def add_real(self, real):
++        """Stores which of the new tokens are real and returns this for all tokens, cut to the limit like `add`."""
++        if self.real is not None:
++            real = torch.cat([self.real, real], dim=1)
++        self.real = real[:, -self.limit :]
++        return self.real
+ 
+     def add(self, layer, keys, values):
+-        """Stores the new keys and values and returns all of this layer. The oldest make room if the cache is full."""
++        """Stores the new keys and values and returns all of this layer. The oldest make room if the cache is full.
++
++        Only padding may be dropped this way: without its first token, a text has other positions, and everything
++        stored for it is out of date."""
+         if self.keys[layer] is not None:
+             keys = torch.cat([self.keys[layer], keys], dim=2)
+             values = torch.cat([self.values[layer], values], dim=2)
+         self.keys[layer] = keys[:, :, -self.limit :]
+         self.values[layer] = values[:, :, -self.limit :]
+         return self.keys[layer], self.values[layer]
++
++    def keep(self, rows):
++        """Forgets all texts of the batch except `rows`, a list of indices."""
++        self.keys = [keys[rows] for keys in self.keys]
++        self.values = [values[rows] for values in self.values]
++        self.real = self.real[rows]
+diff --git a/generate.py b/generate.py
+index c7a05bf..6c8e5e4 100644
+--- a/generate.py
++++ b/generate.py
+@@ -8,24 +8,36 @@ from cache import Cache
+ def generate(model, prompts, max_new, stop=None, use_cache=True):
+     """Completes every prompt with the most likely tokens. Returns the new tokens, one list per prompt."""
+     model.eval()
++    texts = [list(prompt) for prompt in prompts]
+     answers = [[] for _ in prompts]
+-    done = [False] * len(prompts)
+-    tokens, real = pad_left(prompts)
+-    cache = Cache(model.layers, model.context) if use_cache else None
+-    fresh = True
++    running = list(range(len(prompts)))
++    cache = None
++    cached = []  # the texts in the cache, in the order of its rows
+     for _ in range(max_new):
+-        if cache is not None and not fresh:
+-            scores = model(tokens[:, -1:], cache=cache)
+-        else:
+-            scores = model(tokens[:, -model.context :], real[:, -model.context :], cache)
+-        fresh = False
+-        newest = scores[:, -1].argmax(dim=-1)
+-        for row, token in enumerate(newest.tolist()):
+-            if not done[row]:
+-                answers[row].append(token)
+-                done[row] = token == stop
+-        if all(done):
++        # In a text longer than the context, every token moves to another position in every step. Nothing stored for it
++        # can be used again, so it is computed in full. The other texts of the batch stay in the cache.
++        short = [row for row in running if use_cache and len(texts[row]) <= model.context]
++        full = [row for row in running if row not in short]
++        newest = {}
++        if short:
++            if cache is None:
++                cache = Cache(model.layers, model.context)
++                tokens, real = pad_left([texts[row] for row in short])
++                scores = model(tokens, real, cache)
++            else:
++                if short != cached:
++                    cache.keep([cached.index(row) for row in short])
++                scores = model(torch.tensor([texts[row][-1:] for row in short]), cache=cache)
++            cached = short
++            newest.update(zip(short, scores[:, -1].argmax(dim=-1).tolist()))
++        if full:
++            tokens, real = pad_left([texts[row][-model.context :] for row in full])
++            scores = model(tokens, real)
++            newest.update(zip(full, scores[:, -1].argmax(dim=-1).tolist()))
++        for row, token in newest.items():
++            texts[row].append(token)
++            answers[row].append(token)
++        running = [row for row in running if newest[row] != stop]
++        if not running:
+             break
+-        tokens = torch.cat([tokens, newest[:, None]], dim=1)
+-        real = torch.cat([real, torch.ones(len(prompts), 1, dtype=torch.bool)], dim=1)
+     return answers
+diff --git a/model.py b/model.py
+index 1c0c0ac..b539607 100644
+--- a/model.py
++++ b/model.py
+@@ -60,14 +60,17 @@ class GPT(nn.Module):
+         """(batch, length) -> scores of the next token, (batch, length, vocabulary).
+ 
+         `real` is false for padding, with the shape of `tokens`. With a cache, `tokens` are the ones that come after
+-        those in the cache, and they are added to it."""
++        those in the cache, and they are added to it. The cache remembers which of its tokens are padding.
++
++        Padding does not count for the positions: the first real token of every text is at position 0."""
+         length = tokens.shape[1]
+-        seen = cache.length if cache is not None else 0
+-        place = torch.arange(seen, seen + length).clamp(max=self.context - 1)
++        if real is None:
++            real = torch.ones_like(tokens, dtype=torch.bool)
++        if cache is not None:
++            real = cache.add_real(real)
++        place = (real.cumsum(dim=1) - 1).clamp(min=0)[:, -length:]
+         x = self.tokens(tokens) + self.positions(place)
+-        mask = causal_mask(length, min(seen + length, self.context))
+-        if real is not None:
+-            mask = mask & real[:, None, None, :]
++        mask = causal_mask(length, real.shape[1]) & real[:, None, None, :]
+         for block in self.blocks:
+             x = block(x, mask, cache)
+         return self.output(self.norm(x))
+diff --git a/tests/test_generate.py b/tests/test_generate.py
+index 5fcbe14..1195947 100644
+--- a/tests/test_generate.py
++++ b/tests/test_generate.py
+@@ -1,6 +1,7 @@
+ import sys
+ from pathlib import Path
+ 
++import pytest
+ import torch
+ 
+ sys.path.insert(0, str(Path(__file__).parent.parent))
+@@ -27,6 +28,42 @@ def test_cache_gives_the_same_answer():
+     assert generate(model, prompts, 8, use_cache=True) == generate(model, prompts, 8, use_cache=False)
+ 
+ 
++def by_definition(model, prompt, max_new, stop=None):
++    """The answer as the README defines it, without batch, padding and cache."""
++    text = list(prompt)
++    for _ in range(max_new):
++        text.append(model(torch.tensor([text[-model.context :]]))[0, -1].argmax().item())
++        if text[-1] == stop:
++            break
++    return text[len(prompt) :]
++
++
++@pytest.mark.parametrize("use_cache", [True, False])
++@pytest.mark.parametrize("stop", [None, 7])
++@pytest.mark.parametrize("lengths", [[3], [15], [16], [17], [40], [2, 9, 5], [1, 16, 12, 40, 7, 17]])
++def test_answers_follow_the_definition(lengths, stop, use_cache):
++    for seed in range(10):
++        torch.manual_seed(seed)
++        model = GPT(vocabulary=20, width=16, heads=2, layers=2, context=16)
++        # Large positions, so that an untrained model notices a wrong one.
++        model.positions.weight.data *= 3
++        prompts = [torch.randint(0, 20, (n,)).tolist() for n in lengths]
++        expected = [by_definition(model, prompt, 24, stop) for prompt in prompts]
++        assert generate(model, prompts, 24, stop, use_cache) == expected
++
++
++def test_cached_steps_compute_only_the_newest_token():
++    model = small_model()
++    shapes = []
++    model.register_forward_pre_hook(lambda module, inputs: shapes.append(tuple(inputs[0].shape)))
++    generate(model, [[1, 2, 3], [4, 5, 6, 7, 8]], 6)
++    assert shapes == [(2, 5)] + [(2, 1)] * 5
++    shapes.clear()
++    # A text beyond the context does not take the cache away from the other one.
++    generate(model, [[1, 2, 3], [4] * 20], 3)
++    assert shapes == [(1, 3), (1, 16), (1, 1), (1, 16), (1, 1), (1, 16)]
++
++
+ def test_stop():
+     model = small_model()
+     answer = generate(model, [[3, 1, 2]], 8)[0]
