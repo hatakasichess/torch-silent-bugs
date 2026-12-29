@@ -1,0 +1,496 @@
+{
+  "accum-scale": {
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "verdicts": 85,
+    "unexpected": 0,
+    "limits": {
+      "clip_once_per_update: weights differ with a small clip": {
+        "limit": 0.0001,
+        "side": "max",
+        "holds": 2.58e-07,
+        "broken": 0.0188
+      },
+      "equal_lengths_unchanged: history differs with sentences of one length": {
+        "limit": 0.0001,
+        "side": "max",
+        "holds": 1.51e-07,
+        "broken": 0.0512
+      },
+      "equal_lengths_unchanged: weights differ with sentences of one length": {
+        "limit": 0.0001,
+        "side": "max",
+        "holds": 1.73e-07,
+        "broken": 0.126
+      },
+      "history_is_mean_per_word: the logged loss is not the mean per word": {
+        "limit": 0.0001,
+        "side": "max",
+        "holds": 1.09e-07,
+        "broken": 0.00615
+      },
+      "mixed_lengths_and_smaller_last_update: weights differ from one large batch": {
+        "limit": 0.0001,
+        "side": "max",
+        "holds": 1.76e-07,
+        "broken": 0.0979
+      },
+      "no_accumulation_unchanged: history differs with accumulate=1": {
+        "limit": 0.0001,
+        "side": "max",
+        "holds": 2.84e-07,
+        "broken": 1270.0
+      },
+      "no_accumulation_unchanged: weights differ with accumulate=1": {
+        "limit": 0.0001,
+        "side": "max",
+        "holds": 2.45e-07,
+        "broken": 0.566
+      },
+      "same_weights_as_large_batch: weights differ from one large batch": {
+        "limit": 0.0001,
+        "side": "max",
+        "holds": 2.69e-07,
+        "broken": 0.12
+      },
+      "smaller_last_update: weights differ after an epoch that ends inside a group": {
+        "limit": 0.0001,
+        "side": "max",
+        "holds": 2.08e-07,
+        "broken": 0.0473
+      }
+    }
+  },
+  "eval-mode": {
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "verdicts": 45,
+    "unexpected": 0,
+    "limits": {
+      "evaluate_alone: evaluate changes the model": {
+        "limit": 0,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 6.0
+      },
+      "evaluate_alone: evaluate is wrong": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 4.77e-07,
+        "broken": 0.0765
+      },
+      "frozen_encoder_stays: the frozen encoder changed": {
+        "limit": 0,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 23.0
+      },
+      "history_describes_the_model_in_production: the history differs from the model in production": {
+        "limit": 0.0001,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.0563
+      },
+      "validation_does_not_change_fine_tuning: the trained model differs from the reference": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.443
+      },
+      "validation_does_not_change_training: the trained model differs from the reference": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 4.0
+      },
+      "without_validation_unchanged: the trained model differs from the reference": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.124
+      }
+    }
+  },
+  "ignored-weights": {
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "verdicts": 45,
+    "unexpected": 0,
+    "limits": {
+      "equal_weights_unchanged: evaluate differs by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 2.56e-07,
+        "broken": 0.00459
+      },
+      "equal_weights_unchanged: loss, gradient or error differs by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 1.03e-06,
+        "broken": 0.0103
+      },
+      "equal_weights_unchanged: the trained model differs by": {
+        "limit": 0.0001,
+        "side": "max",
+        "holds": 2.97e-07,
+        "broken": 0.14
+      },
+      "error_uses_the_weights: evaluate differs by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 2.33e-07,
+        "broken": 0.00358
+      },
+      "error_uses_the_weights: weighted_error differs by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 3.04e-07,
+        "broken": 0.0181
+      },
+      "loss_uses_the_weights: gradient of the loss differs by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 1.65e-06,
+        "broken": 0.165
+      },
+      "loss_uses_the_weights: loss differs by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 2.51e-06,
+        "broken": 0.0673
+      },
+      "training_uses_the_weights: the trained model differs by": {
+        "limit": 0.0001,
+        "side": "max",
+        "holds": 3.13e-07,
+        "broken": 0.0109
+      },
+      "weight_zero_means_no_influence: rows with weight 0 change the model by": {
+        "limit": 0.0001,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.11
+      }
+    }
+  },
+  "leaky-split": {
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "verdicts": 60,
+    "unexpected": 0,
+    "limits": {
+      "estimate_holds_on_new_machines: val_accuracy is higher than the accuracy on new machines by": {
+        "limit": 0.17,
+        "side": "max",
+        "holds": 0.0721,
+        "broken": 0.283
+      },
+      "no_machine_on_both_sides: machines that are in both parts": {
+        "limit": 0,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 6.0
+      },
+      "share_of_machines: machines in validation": {
+        "limit": 1,
+        "side": "max",
+        "holds": 1.0,
+        "broken": 30.0
+      },
+      "still_learns: accuracy on the training rows": {
+        "limit": 0.75,
+        "side": "min",
+        "holds": 0.882,
+        "broken": 0.729
+      },
+      "val_accuracy_is_measured_on_validation_rows: val_accuracy differs from the predictions by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.28
+      },
+      "validation_rows_do_not_influence_the_model: the predictions depend on validation rows": {
+        "limit": 0,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 1.0
+      },
+      "validation_rows_do_not_influence_the_model: the weights depend on validation rows": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.937
+      }
+    }
+  },
+  "padding-mask": {
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "verdicts": 50,
+    "unexpected": 0,
+    "limits": {
+      "alone_unchanged: the logit of a message alone changed": {
+        "limit": 0.0001,
+        "side": "max",
+        "holds": 1.12e-06,
+        "broken": 11.4
+      },
+      "content_of_padding_changes_nothing: the logit depends on the padding": {
+        "limit": 0.0001,
+        "side": "max",
+        "holds": 1.28e-06,
+        "broken": 0.154
+      },
+      "gradient_without_padding: the gradient depends on the padding": {
+        "limit": 0.0001,
+        "side": "max",
+        "holds": 3.52e-07,
+        "broken": 0.0278
+      },
+      "more_padding_changes_nothing: the logit changes with more padding": {
+        "limit": 0.0001,
+        "side": "max",
+        "holds": 1.28e-06,
+        "broken": 0.181
+      },
+      "same_logit_in_a_batch: the logit changes in a batch": {
+        "limit": 0.0001,
+        "side": "max",
+        "holds": 1.28e-06,
+        "broken": 0.178
+      },
+      "scores_do_not_depend_on_batch_size: scores change with batch_size=2": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 1.64e-07,
+        "broken": 0.000217
+      },
+      "scores_do_not_depend_on_batch_size: scores change with batch_size=5": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 2.68e-07,
+        "broken": 0.00384
+      }
+    }
+  },
+  "rare-words": {
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "verdicts": 50,
+    "unexpected": 0,
+    "limits": {
+      "biases_and_normalisation_have_no_decay: biases and normalisation differ by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 2.22e-16,
+        "broken": 0.00988
+      },
+      "large_decay: weight matrices differ by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 1.78e-15,
+        "broken": 0.0336
+      },
+      "no_decay_unchanged: the model without decay differs by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 8.88e-16,
+        "broken": 0.243
+      },
+      "small_decay: weight matrices differ by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 1.2e-14,
+        "broken": 0.00169
+      },
+      "unused_words_lose_the_documented_share: vectors of words without gradient differ by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 9.33e-15,
+        "broken": 0.00717
+      }
+    }
+  },
+  "resume-drift": {
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "verdicts": 45,
+    "unexpected": 0,
+    "limits": {
+      "interrupted_at_the_end_of_an_epoch: the final weights differ by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.102
+      },
+      "interrupted_at_the_end_of_an_epoch: the losses differ by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.106
+      },
+      "interrupted_before_the_first_step: the final weights differ by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.452
+      },
+      "interrupted_before_the_first_step: the losses differ by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.621
+      },
+      "interrupted_inside_an_epoch: the final weights differ by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.145
+      },
+      "interrupted_inside_an_epoch: the losses differ by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.165
+      },
+      "interrupted_often: the final weights differ by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.416
+      },
+      "interrupted_often: the losses differ by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.514
+      },
+      "old_checkpoint_loads: the loaded weights differ by": {
+        "limit": 0,
+        "side": "max",
+        "holds": 0.0,
+        "broken": null
+      },
+      "saving_changes_nothing: the final weights differ by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.452
+      },
+      "whole_run_unchanged: the final weights differ by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.452
+      },
+      "whole_run_unchanged: the losses differ by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.621
+      }
+    }
+  },
+  "shared-memory": {
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "verdicts": 55,
+    "unexpected": 0,
+    "limits": {
+      "backtest: the error of a run differs by": {
+        "limit": 0.0001,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.215
+      },
+      "backtest_after_another: the error of a second run differs by": {
+        "limit": 0.0001,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.000906
+      },
+      "constant_window: a constant target differs by": {
+        "limit": 0,
+        "side": "max",
+        "holds": 0.0,
+        "broken": null
+      },
+      "constant_window: a constant window differs by": {
+        "limit": 0,
+        "side": "max",
+        "holds": 0.0,
+        "broken": null
+      },
+      "first_item_unchanged: the first item differs by": {
+        "limit": 0.0001,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.113
+      },
+      "given_series_stays: the series of the caller changed by": {
+        "limit": 0,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 8.12
+      },
+      "same_item_twice: an item read again differs by": {
+        "limit": 0.0001,
+        "side": "max",
+        "holds": 4.77e-07,
+        "broken": 0.162
+      },
+      "second_dataset: windows of a second dataset differ by": {
+        "limit": 0.0001,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.809
+      },
+      "windows_in_every_epoch: windows differ from the series by": {
+        "limit": 0.0001,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.809
+      }
+    }
+  }
+}
