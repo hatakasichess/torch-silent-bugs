@@ -1,0 +1,28 @@
+diff --git a/trainer.py b/trainer.py
+--- a/trainer.py
++++ b/trainer.py
+@@ -57,7 +57,15 @@ class Trainer:
+ 
+     def save(self, path):
+         torch.save(
+-            {"model": self.model.state_dict(), "optimizer": self.optimizer.state_dict(), "step": self.step}, path
++            {
++                "model": self.model.state_dict(),
++                "optimizer": self.optimizer.state_dict(),
++                "step": self.step,
++                "order": self.order,
++                "shuffle": self.shuffle.get_state(),
++                "python": random.getstate(),
++            },
++            path,
+         )
+ 
+     def load(self, path):
+@@ -65,3 +73,7 @@ class Trainer:
+         self.model.load_state_dict(checkpoint["model"])
+         self.optimizer.load_state_dict(checkpoint["optimizer"])
+         self.step = checkpoint["step"]
++        if "shuffle" in checkpoint:
++            self.order = checkpoint["order"]
++            self.shuffle.set_state(checkpoint["shuffle"])
++            random.setstate(checkpoint["python"])

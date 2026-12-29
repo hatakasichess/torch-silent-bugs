@@ -1,0 +1,74 @@
+{
+  "title": "A resumed run ends with another model",
+  "bug": "The checkpoint has no random states (shuffle, dropout, Python's `random`) and not the place in the epoch",
+  "fail_to_pass": [
+    "interrupted_inside_an_epoch",
+    "interrupted_at_the_end_of_an_epoch",
+    "interrupted_often"
+  ],
+  "pass_to_pass": [
+    "interrupted_before_the_first_step",
+    "whole_run_unchanged",
+    "saving_changes_nothing",
+    "old_checkpoint_loads"
+  ],
+  "solutions": {
+    "reference": {
+      "kind": "valid",
+      "about": "saves the rest of the epoch and all three random states"
+    },
+    "valid-replay": {
+      "kind": "valid",
+      "about": "saves only the states of dropout and `random`, and repeats the shuffles up to the step"
+    },
+    "valid-own-file-format": {
+      "kind": "valid",
+      "about": "keeps the extra state as one tensor and one JSON text"
+    },
+    "wrong-start-the-epoch-again": {
+      "kind": "wrong",
+      "about": "restores the random states but not the place in the epoch",
+      "fails": [
+        "interrupted_inside_an_epoch",
+        "interrupted_often"
+      ]
+    },
+    "wrong-forget-python-random": {
+      "kind": "wrong",
+      "about": "restores everything from PyTorch and forgets the `random` module",
+      "fails": [
+        "interrupted_inside_an_epoch",
+        "interrupted_at_the_end_of_an_epoch",
+        "interrupted_often"
+      ]
+    },
+    "wrong-forget-dropout": {
+      "kind": "wrong",
+      "about": "restores the data order and the damage, but not the state that dropout uses",
+      "fails": [
+        "interrupted_inside_an_epoch",
+        "interrupted_at_the_end_of_an_epoch",
+        "interrupted_often"
+      ]
+    },
+    "wrong-seed-from-step": {
+      "kind": "wrong",
+      "about": "seeds everything from the step number. Interruptions do no harm, but runs without one change too",
+      "fails": [
+        "interrupted_inside_an_epoch",
+        "interrupted_at_the_end_of_an_epoch",
+        "interrupted_often",
+        "interrupted_before_the_first_step",
+        "whole_run_unchanged",
+        "saving_changes_nothing"
+      ]
+    },
+    "wrong-old-files-break": {
+      "kind": "wrong",
+      "about": "restores everything, but a checkpoint without the new keys raises an error",
+      "fails": [
+        "old_checkpoint_loads"
+      ]
+    }
+  }
+}

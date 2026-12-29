@@ -1,0 +1,40 @@
+diff --git a/trainer.py b/trainer.py
+--- a/trainer.py
++++ b/trainer.py
+@@ -1,3 +1,4 @@
++import json
+ import random
+ from dataclasses import dataclass
+ 
+@@ -56,12 +57,28 @@ class Trainer:
+         return history
+ 
+     def save(self, path):
+-        torch.save(
+-            {"model": self.model.state_dict(), "optimizer": self.optimizer.state_dict(), "step": self.step}, path
+-        )
++        version, numbers, gauss = random.getstate()
++        extra = {"order": self.order, "python": [version, list(numbers), gauss]}
++        checkpoint = {
++            "model": self.model.state_dict(),
++            "optimizer": self.optimizer.state_dict(),
++            "step": self.step,
++            "extra": json.dumps(extra),
++            "random": torch.stack([self.shuffle.get_state(), torch.get_rng_state()]),
++        }
++        torch.save(checkpoint, path)
+ 
+     def load(self, path):
+         checkpoint = torch.load(path)
+         self.model.load_state_dict(checkpoint["model"])
+         self.optimizer.load_state_dict(checkpoint["optimizer"])
+         self.step = checkpoint["step"]
++        if "extra" not in checkpoint:
++            return
++        extra = json.loads(checkpoint["extra"])
++        version, numbers, gauss = extra["python"]
++        random.setstate((version, tuple(numbers), gauss))
++        self.order = extra["order"]
++        shuffle, dropout = checkpoint["random"]
++        self.shuffle.set_state(shuffle.clone())
++        torch.set_rng_state(dropout.clone())  # without clone, PyTorch 2.16 crashes on a view

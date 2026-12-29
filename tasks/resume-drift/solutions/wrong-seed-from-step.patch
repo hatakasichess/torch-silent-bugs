@@ -1,0 +1,17 @@
+diff --git a/trainer.py b/trainer.py
+--- a/trainer.py
++++ b/trainer.py
+@@ -46,7 +46,12 @@ class Trainer:
+         history = []
+         self.model.train()
+         while self.step < until:
+-            signals = self.next_batch()
++            epoch_steps = -(-len(self.signals) // self.config.batch_size)
++            epoch, place = divmod(self.step, epoch_steps)
++            order = torch.randperm(len(self.signals), generator=self.shuffle.manual_seed(self.config.seed + epoch))
++            signals = self.signals[order[place * self.config.batch_size :][: self.config.batch_size]]
++            torch.manual_seed(self.config.seed + self.step)
++            random.seed(self.config.seed + self.step)
+             loss = F.mse_loss(self.model(self.damage(signals)), signals)
+             self.optimizer.zero_grad()
+             loss.backward()
