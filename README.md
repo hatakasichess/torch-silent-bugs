@@ -60,19 +60,22 @@ Every task has a reference, at least two other valid solutions and at least five
 solution lists the checks that it must fail. If it fails another one, or one less, the run is red. A test also makes
 sure that every check rejects at least one wrong solution.
 
-All 87 solutions and starting codes were graded with five seeds on GitHub Actions: 435 verdicts, all as expected. The table shows
+All 118 solutions and starting codes were graded with five seeds on GitHub Actions: 590 verdicts, all as expected. The table shows
 the tightest limit of every task, the closest number among solutions that hold it, and the closest among those that break it.
 All limits are in [calibration.json](results/calibration.json).
 
 <!-- calibration -->
 | Task | Verdicts | Not as expected | Tightest limit | Limit | Closest that holds | Closest that breaks |
 |---|---|---|---|---|---|---|
-| accum-scale | 85 | 0 | `history_is_mean_per_word` | 0.0001 | 1.09e-07 | 0.00615 |
+| accum-scale | 85 | 0 | `history_is_mean_per_word` | 0.0001 | 1.15e-07 | 0.00615 |
+| cache-drift | 50 | 0 | `scores_unchanged` | 0.01 | 3.4e-05 | 11.1 |
+| chunked-contrast | 50 | 0 | `masks_are_new` | 0.25 | 0.392 | 0 |
 | eval-mode | 45 | 0 | `evaluate_alone` | 1e-05 | 4.77e-07 | 0.0765 |
 | ignored-weights | 45 | 0 | `loss_uses_the_weights` | 1e-05 | 2.51e-06 | 0.0673 |
 | leaky-split | 60 | 0 | `still_learns` | 0.75 | 0.882 | 0.729 |
-| padding-mask | 50 | 0 | `scores_do_not_depend_on_batch_size` | 1e-05 | 1.64e-07 | 0.000217 |
+| padding-mask | 50 | 0 | `scores_do_not_depend_on_batch_size` | 1e-05 | 1.04e-07 | 0.000217 |
 | rare-words | 50 | 0 | `small_decay` | 1e-06 | 1.2e-14 | 0.00169 |
+| replica-drift | 55 | 0 | `reported_numbers` | 1e-05 | 2.38e-07 | 0.0121 |
 | resume-drift | 45 | 0 | `interrupted_at_the_end_of_an_epoch` | 1e-05 | 0 | 0.102 |
 | shared-memory | 55 | 0 | `backtest_after_another` | 0.0001 | 0 | 0.000906 |
 <!-- end -->

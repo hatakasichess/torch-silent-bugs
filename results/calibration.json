@@ -31,7 +31,7 @@
       "history_is_mean_per_word: the logged loss is not the mean per word": {
         "limit": 0.0001,
         "side": "max",
-        "holds": 1.09e-07,
+        "holds": 1.15e-07,
         "broken": 0.00615
       },
       "mixed_lengths_and_smaller_last_update: weights differ from one large batch": {
@@ -43,13 +43,13 @@
       "no_accumulation_unchanged: history differs with accumulate=1": {
         "limit": 0.0001,
         "side": "max",
-        "holds": 2.84e-07,
-        "broken": 1270.0
+        "holds": 2.33e-07,
+        "broken": 1420.0
       },
       "no_accumulation_unchanged: weights differ with accumulate=1": {
         "limit": 0.0001,
         "side": "max",
-        "holds": 2.45e-07,
+        "holds": 2.46e-07,
         "broken": 0.566
       },
       "same_weights_as_large_batch: weights differ from one large batch": {
@@ -63,6 +63,350 @@
         "side": "max",
         "holds": 2.08e-07,
         "broken": 0.0473
+      }
+    }
+  },
+  "cache-drift": {
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "verdicts": 50,
+    "unexpected": 0,
+    "limits": {
+      "batch_longer_than_the_context: wrong answers in mixed_long_cache": {
+        "limit": 0,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 3.0
+      },
+      "batch_longer_than_the_context: wrong answers in mixed_long_plain": {
+        "limit": 0,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 3.0
+      },
+      "batch_with_cache: wrong answers in mixed_again_cache": {
+        "limit": 0,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 1.0
+      },
+      "batch_with_cache: wrong answers in mixed_cache": {
+        "limit": 0,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 4.0
+      },
+      "batch_without_cache: wrong answers in mixed_again_plain": {
+        "limit": 0,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 1.0
+      },
+      "batch_without_cache: wrong answers in mixed_plain": {
+        "limit": 0,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 4.0
+      },
+      "cache_saves_work: tokens that went through the network": {
+        "limit": 180.0,
+        "side": "max",
+        "holds": 114.0,
+        "broken": 972.0
+      },
+      "longer_than_the_context: wrong answers in alone_long_cache": {
+        "limit": 0,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 1.0
+      },
+      "longer_than_the_context: wrong answers in alone_long_prompt_cache": {
+        "limit": 0,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 1.0
+      },
+      "longer_than_the_context: wrong answers in equal_long_cache": {
+        "limit": 0,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 3.0
+      },
+      "one_length_unchanged: wrong answers in alone_cache": {
+        "limit": 0,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 1.0
+      },
+      "one_length_unchanged: wrong answers in alone_long_plain": {
+        "limit": 0,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 1.0
+      },
+      "one_length_unchanged: wrong answers in alone_long_prompt_plain": {
+        "limit": 0,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 1.0
+      },
+      "one_length_unchanged: wrong answers in alone_plain": {
+        "limit": 0,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 1.0
+      },
+      "one_length_unchanged: wrong answers in equal_cache": {
+        "limit": 0,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 4.0
+      },
+      "one_length_unchanged: wrong answers in equal_long_plain": {
+        "limit": 0,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 3.0
+      },
+      "one_length_unchanged: wrong answers in equal_plain": {
+        "limit": 0,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 4.0
+      },
+      "scores_unchanged: scores of 20 tokens differ by": {
+        "limit": 0.01,
+        "side": "max",
+        "holds": 1.88e-05,
+        "broken": null
+      },
+      "scores_unchanged: scores of 7 tokens differ by": {
+        "limit": 0.01,
+        "side": "max",
+        "holds": 3.4e-05,
+        "broken": 11.1
+      },
+      "stop_in_a_batch: wrong answers with a stop token": {
+        "limit": 0,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 151.0
+      }
+    }
+  },
+  "chunked-contrast": {
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "verdicts": 50,
+    "unexpected": 0,
+    "limits": {
+      "chunks_of_one_size: weights after 'half' differ by": {
+        "limit": 1e-08,
+        "side": "max",
+        "holds": 2.22e-16,
+        "broken": 0.00148
+      },
+      "chunks_of_one_size: weights after 'single' differ by": {
+        "limit": 1e-08,
+        "side": "max",
+        "holds": 2.22e-16,
+        "broken": 0.00225
+      },
+      "copies_in_other_chunks: weights after 'copies' differ by": {
+        "limit": 1e-08,
+        "side": "max",
+        "holds": 2.22e-16,
+        "broken": 0.00269
+      },
+      "masks_are_new: difference between the masks of two steps in 'dropout'": {
+        "limit": 0.25,
+        "side": "min",
+        "holds": 0.392,
+        "broken": 0.0
+      },
+      "masks_are_new: difference between the masks of two steps in 'dropout_rest'": {
+        "limit": 0.25,
+        "side": "min",
+        "holds": 0.408,
+        "broken": 0.0
+      },
+      "masks_are_new: difference between the masks of two steps in 'dropout_whole'": {
+        "limit": 0.25,
+        "side": "min",
+        "holds": 0.392,
+        "broken": 0.0
+      },
+      "masks_are_new: smallest difference between the masks of two texts in 'dropout'": {
+        "limit": 0.15,
+        "side": "min",
+        "holds": 0.278,
+        "broken": 0.0
+      },
+      "masks_are_new: smallest difference between the masks of two texts in 'dropout_rest'": {
+        "limit": 0.15,
+        "side": "min",
+        "holds": 0.271,
+        "broken": 0.0
+      },
+      "masks_are_new: smallest difference between the masks of two texts in 'dropout_whole'": {
+        "limit": 0.15,
+        "side": "min",
+        "holds": 0.278,
+        "broken": 0.0
+      },
+      "memory_stays_small: memory for backward, as a share of the whole batch": {
+        "limit": 0.5,
+        "side": "max",
+        "holds": 0.272,
+        "broken": 1.15
+      },
+      "one_chunk_unchanged: log_scale after 'dropout_whole' differs by": {
+        "limit": 1e-08,
+        "side": "max",
+        "holds": 2.22e-16,
+        "broken": 0.0112
+      },
+      "one_chunk_unchanged: loss of 'dropout_whole' differs by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 1.33e-15,
+        "broken": 0.162
+      },
+      "one_chunk_unchanged: weights after 'dropout_whole' differ by": {
+        "limit": 1e-08,
+        "side": "max",
+        "holds": 1.11e-16,
+        "broken": 0.0151
+      },
+      "one_chunk_unchanged: weights after 'whole' differ by": {
+        "limit": 1e-08,
+        "side": "max",
+        "holds": 2.22e-16,
+        "broken": 0.0039
+      },
+      "one_chunk_unchanged: weights after 'whole_copies' differ by": {
+        "limit": 1e-08,
+        "side": "max",
+        "holds": 2.22e-16,
+        "broken": 0.00354
+      },
+      "one_mask_per_text: log_scale after 'dropout' differs by": {
+        "limit": 1e-08,
+        "side": "max",
+        "holds": 2.22e-16,
+        "broken": 0.00981
+      },
+      "one_mask_per_text: log_scale after 'dropout_rest' differs by": {
+        "limit": 1e-08,
+        "side": "max",
+        "holds": 2.22e-16,
+        "broken": 0.00126
+      },
+      "one_mask_per_text: loss of 'dropout' differs by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 1.78e-15,
+        "broken": 0.135
+      },
+      "one_mask_per_text: loss of 'dropout_rest' differs by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 1.78e-15,
+        "broken": 0.0972
+      },
+      "one_mask_per_text: weights after 'dropout' differ by": {
+        "limit": 1e-08,
+        "side": "max",
+        "holds": 2.22e-16,
+        "broken": 0.00563
+      },
+      "one_mask_per_text: weights after 'dropout_rest' differ by": {
+        "limit": 1e-08,
+        "side": "max",
+        "holds": 2.22e-16,
+        "broken": 0.00386
+      },
+      "reported_loss: loss of 'copies' differs by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.0124
+      },
+      "reported_loss: loss of 'half' differs by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.0118
+      },
+      "reported_loss: loss of 'one_left' differs by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.0183
+      },
+      "reported_loss: loss of 'rest' differs by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.0242
+      },
+      "reported_loss: loss of 'single' differs by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.012
+      },
+      "scale_learns: log_scale after 'copies' differs by": {
+        "limit": 1e-08,
+        "side": "max",
+        "holds": 4.44e-16,
+        "broken": 0.0128
+      },
+      "scale_learns: log_scale after 'half' differs by": {
+        "limit": 1e-08,
+        "side": "max",
+        "holds": 2.22e-16,
+        "broken": 0.00497
+      },
+      "scale_learns: log_scale after 'one_left' differs by": {
+        "limit": 1e-08,
+        "side": "max",
+        "holds": 4.44e-16,
+        "broken": 0.0383
+      },
+      "scale_learns: log_scale after 'rest' differs by": {
+        "limit": 1e-08,
+        "side": "max",
+        "holds": 2.22e-16,
+        "broken": 0.0134
+      },
+      "scale_learns: log_scale after 'single' differs by": {
+        "limit": 1e-08,
+        "side": "max",
+        "holds": 2.22e-16,
+        "broken": 0.135
+      },
+      "smaller_last_chunk: weights after 'one_left' differ by": {
+        "limit": 1e-08,
+        "side": "max",
+        "holds": 2.22e-16,
+        "broken": 0.00404
+      },
+      "smaller_last_chunk: weights after 'rest' differ by": {
+        "limit": 1e-08,
+        "side": "max",
+        "holds": 2.22e-16,
+        "broken": 0.00501
       }
     }
   },
@@ -257,13 +601,13 @@
       "alone_unchanged: the logit of a message alone changed": {
         "limit": 0.0001,
         "side": "max",
-        "holds": 1.12e-06,
+        "holds": 1.63e-06,
         "broken": 11.4
       },
       "content_of_padding_changes_nothing: the logit depends on the padding": {
         "limit": 0.0001,
         "side": "max",
-        "holds": 1.28e-06,
+        "holds": 1.52e-06,
         "broken": 0.154
       },
       "gradient_without_padding: the gradient depends on the padding": {
@@ -275,25 +619,25 @@
       "more_padding_changes_nothing: the logit changes with more padding": {
         "limit": 0.0001,
         "side": "max",
-        "holds": 1.28e-06,
+        "holds": 1.52e-06,
         "broken": 0.181
       },
       "same_logit_in_a_batch: the logit changes in a batch": {
         "limit": 0.0001,
         "side": "max",
-        "holds": 1.28e-06,
+        "holds": 1.52e-06,
         "broken": 0.178
       },
       "scores_do_not_depend_on_batch_size: scores change with batch_size=2": {
         "limit": 1e-05,
         "side": "max",
-        "holds": 1.64e-07,
+        "holds": 1.04e-07,
         "broken": 0.000217
       },
       "scores_do_not_depend_on_batch_size: scores change with batch_size=5": {
         "limit": 1e-05,
         "side": "max",
-        "holds": 2.68e-07,
+        "holds": 3.28e-07,
         "broken": 0.00384
       }
     }
@@ -338,6 +682,247 @@
         "side": "max",
         "holds": 9.33e-15,
         "broken": 0.00717
+      }
+    }
+  },
+  "replica-drift": {
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "verdicts": 55,
+    "unexpected": 0,
+    "limits": {
+      "absent_language_untouched: weights after 'absent' differ by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 4.44e-16,
+        "broken": 0.0141
+      },
+      "clipping: weights after 'clip' differ by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 4.66e-09,
+        "broken": 0.0079
+      },
+      "even_batches_unchanged: weights after 'even' differ by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 8.47e-16,
+        "broken": 0.0133
+      },
+      "everything_together: weights after 'everything' differ by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 1.46e-08,
+        "broken": 0.0314
+      },
+      "everything_together: weights after 'everything_again' differ by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 1.28e-08,
+        "broken": 0.0204
+      },
+      "languages_on_few_replicas: weights after 'languages' differ by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 4.44e-16,
+        "broken": 0.0129
+      },
+      "one_replica_unchanged: weights after 'single' differ by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 4.27e-09,
+        "broken": 0.00823
+      },
+      "one_replica_unchanged: weights after 'single_loose' differ by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 1.19e-15,
+        "broken": 0.0142
+      },
+      "replicas_stay_equal: replicas after 'absent' differ by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.107
+      },
+      "replicas_stay_equal: replicas after 'clip' differ by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 0.0,
+        "broken": null
+      },
+      "replicas_stay_equal: replicas after 'even' differ by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 0.0,
+        "broken": null
+      },
+      "replicas_stay_equal: replicas after 'everything' differ by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.0659
+      },
+      "replicas_stay_equal: replicas after 'everything_again' differ by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.0766
+      },
+      "replicas_stay_equal: replicas after 'few' differ by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.109
+      },
+      "replicas_stay_equal: replicas after 'languages' differ by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.108
+      },
+      "replicas_stay_equal: replicas after 'rest' differ by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.0551
+      },
+      "replicas_stay_equal: replicas after 'short' differ by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 0.0,
+        "broken": null
+      },
+      "replicas_stay_equal: replicas after 'single' differ by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 0.0,
+        "broken": null
+      },
+      "replicas_stay_equal: replicas after 'single_loose' differ by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 0.0,
+        "broken": null
+      },
+      "reported_numbers: loss of 'clip' differs by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.00305
+      },
+      "reported_numbers: loss of 'even' differs by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 126.0
+      },
+      "reported_numbers: loss of 'everything' differs by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 2.38e-07,
+        "broken": 0.0121
+      },
+      "reported_numbers: loss of 'everything_again' differs by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 2.38e-07,
+        "broken": 0.00676
+      },
+      "reported_numbers: loss of 'few' differs by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 2.38e-07,
+        "broken": 0.611
+      },
+      "reported_numbers: loss of 'short' differs by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 2.38e-07,
+        "broken": 0.236
+      },
+      "reported_numbers: norm of 'clip' differs by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.759
+      },
+      "reported_numbers: norm of 'even' differs by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 0.0,
+        "broken": 0.917
+      },
+      "reported_numbers: norm of 'everything' differs by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 2.38e-07,
+        "broken": 0.0152
+      },
+      "reported_numbers: norm of 'everything_again' differs by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 2.38e-07,
+        "broken": 0.00489
+      },
+      "reported_numbers: norm of 'few' differs by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 2.38e-07,
+        "broken": 0.912
+      },
+      "reported_numbers: norm of 'short' differs by": {
+        "limit": 1e-05,
+        "side": "max",
+        "holds": 1.19e-07,
+        "broken": 0.744
+      },
+      "sentences_of_different_length: weights after 'short' differ by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 5.11e-09,
+        "broken": 0.0123
+      },
+      "uneven_shares: weights after 'few' differ by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 2.35e-09,
+        "broken": 0.00868
+      },
+      "uneven_shares: weights after 'rest' differ by": {
+        "limit": 1e-06,
+        "side": "max",
+        "holds": 6.22e-14,
+        "broken": 0.0122
+      },
+      "work_is_shared: sentences on one replica in 'everything_again'": {
+        "limit": 3,
+        "side": "max",
+        "holds": 3.0,
+        "broken": 12.0
+      },
+      "work_is_shared: sentences on one replica in 'few'": {
+        "limit": 1,
+        "side": "max",
+        "holds": 1.0,
+        "broken": 3.0
+      },
+      "work_is_shared: sentences on one replica in 'rest'": {
+        "limit": 2,
+        "side": "max",
+        "holds": 2.0,
+        "broken": 6.0
+      },
+      "work_is_shared: sentences on one replica in 'short'": {
+        "limit": 2,
+        "side": "max",
+        "holds": 2.0,
+        "broken": 8.0
       }
     }
   },
