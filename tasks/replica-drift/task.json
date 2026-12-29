@@ -96,7 +96,7 @@
     },
     "wrong-sum-instead-of-mean": {
       "kind": "wrong",
-      "about": "adds the losses of all words and does not divide; only a gradient that is always clipped hides it",
+      "about": "adds the losses of all words and does not divide",
       "fails": [
         "sentences_of_different_length",
         "languages_on_few_replicas",

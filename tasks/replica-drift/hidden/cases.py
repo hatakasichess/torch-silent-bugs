@@ -39,17 +39,20 @@ def batches(seed, sentences, languages=None, short=False):
 
 
 def runs(seed):
-    """name -> (replicas, clip, batches)"""
+    """name -> (replicas, clip, batches)
+
+    Every run has batches of two sizes. Adam divides the gradient by its size, so a loss that is wrong by a constant
+    factor would hardly change the weights."""
     same = [0, 0, 0, 0, 1, 1, 1, 1]  # with 4 replicas each one gets a sentence of both languages
     return {
-        "even": (4, LOOSE, batches(seed + 1, 8, same)),
+        "even": (4, LOOSE, batches(seed + 1, 8, same) + batches(seed + 21, 4, [0] * 4)),
         "single": (1, TIGHT, batches(seed + 2, 7, short=True)),
-        "single_loose": (1, LOOSE, batches(seed + 3, 5, short=True)),
-        "short": (4, LOOSE, batches(seed + 4, 8, same, short=True)),
-        "languages": (4, LOOSE, batches(seed + 5, 8, [0, 1, 0, 2, 0, 1, 0, 0])),
+        "single_loose": (1, LOOSE, batches(seed + 3, 5, short=True) + batches(seed + 23, 2, short=True)),
+        "short": (4, LOOSE, batches(seed + 4, 8, same, short=True) + batches(seed + 24, 4, [0] * 4, short=True)),
+        "languages": (4, LOOSE, batches(seed + 5, 8, [0, 1, 0, 2, 0, 1, 0, 0]) + batches(seed + 25, 4, [0, 2, 1, 0])),
         "clip": (4, TIGHT, batches(seed + 6, 8, same)),
-        "rest": (4, LOOSE, batches(seed + 7, 6, [0] * 6)),
-        "few": (4, LOOSE, batches(seed + 8, 3, [0] * 3, short=True)),
+        "rest": (4, LOOSE, batches(seed + 7, 6, [0] * 6) + batches(seed + 27, 3, [0] * 3)),
+        "few": (4, LOOSE, batches(seed + 8, 3, [0] * 3, short=True) + batches(seed + 28, 2, [0] * 2, short=True)),
         "everything": (3, TIGHT, batches(seed + 9, 7, short=True) + batches(seed + 10, 2, short=True)),
         "everything_again": (5, TIGHT, batches(seed + 11, 12, short=True) + batches(seed + 12, 4, short=True)),
     }
@@ -57,4 +60,4 @@ def runs(seed):
 
 def absent(seed):
     """Language 1 is in the first batches and then never again, language 3 is in none."""
-    return batches(seed + 13, 8, [0, 1, 2, 0, 0, 1, 2, 0]) + batches(seed + 14, 8, [0, 0, 2, 0, 0, 0, 2, 2])
+    return batches(seed + 13, 8, [0, 1, 2, 0, 0, 1, 2, 0]) + batches(seed + 14, 4, [0, 0, 2, 0])
