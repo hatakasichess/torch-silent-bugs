@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 from . import sandbox
+from .grade import make_readable
 
 TIMEOUT = 180
 SHOWN = 12_000  # characters of output
@@ -32,6 +33,7 @@ TOOL = {
 
 
 def run_python(work: Path, arguments: list[str]) -> str:
+    make_readable(work)  # on Linux, the container runs as another user
     done = sandbox.run(
         ["python", *arguments], {work: "/repo"}, "/repo", TIMEOUT, {"PYTEST_ADDOPTS": "-p no:cacheprovider"}
     )
