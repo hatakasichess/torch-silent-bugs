@@ -1,0 +1,57 @@
+diff --git a/replicas.py b/replicas.py
+--- a/replicas.py
++++ b/replicas.py
+@@ -7,12 +7,10 @@ def split(batch, replicas):
+     return [part for part in parts if len(part[0])]
+ 
+ 
+-def average_gradients(models):
+-    """Replaces the gradient of every replica by the average over the replicas."""
++def sum_gradients(models):
++    """Gives every replica the sum of the gradients. It stays None if no replica has one."""
+     for copies in zip(*(model.parameters() for model in models)):
+         found = [copy.grad for copy in copies if copy.grad is not None]
+-        if not found:
+-            continue
+-        average = torch.stack(found).mean(dim=0)
+-        for grad in found:
+-            grad.copy_(average)
++        total = torch.stack(found).sum(dim=0) if found else None
++        for copy in copies:
++            copy.grad = None if total is None else total.clone()
+diff --git a/trainer.py b/trainer.py
+--- a/trainer.py
++++ b/trainer.py
+@@ -2,8 +2,8 @@ import copy
+ 
+ import torch
+ 
+-from loss import tag_loss
+-from replicas import average_gradients, split
++from loss import IGNORE, tag_loss
++from replicas import split, sum_gradients
+ 
+ 
+ class Trainer:
+@@ -16,13 +16,15 @@ class Trainer:
+         for optimizer in self.optimizers:
+             optimizer.zero_grad()
+         parts = split((words, languages, tags), len(self.models))
+-        losses, norms = [], []
++        count = (tags != IGNORE).sum().clamp(min=1)
++        total = 0.0
+         for model, (part_words, part_languages, part_tags) in zip(self.models, parts):
+-            loss = tag_loss(model(part_words, part_languages), part_tags)
++            share = (part_tags != IGNORE).sum() / count
++            loss = tag_loss(model(part_words, part_languages), part_tags) * share
+             loss.backward()
+-            norms.append(torch.nn.utils.clip_grad_norm_(model.parameters(), self.clip))
+-            losses.append(loss.detach())
+-        average_gradients(self.models[: len(parts)])
++            total += loss.item()
++        sum_gradients(self.models)
++        norms = [torch.nn.utils.clip_grad_norm_(model.parameters(), self.clip) for model in self.models]
+         for optimizer in self.optimizers:
+             optimizer.step()
+-        return {"loss": torch.stack(losses).mean().item(), "norm": torch.stack(norms).mean().item()}
++        return {"loss": total, "norm": norms[0].item()}
