@@ -1,0 +1,35 @@
+diff --git a/generate.py b/generate.py
+--- a/generate.py
++++ b/generate.py
+@@ -1,7 +1,6 @@
+ import torch
+ 
+ from batch import pad_left
+-from cache import Cache
+ 
+ 
+ @torch.no_grad()
+@@ -11,7 +10,7 @@ def generate(model, prompts, max_new, stop=None, use_cache=True):
+     answers = [[] for _ in prompts]
+     done = [False] * len(prompts)
+     tokens, real = pad_left(prompts)
+-    cache = Cache(model.layers, model.context) if use_cache else None
++    cache = None
+     fresh = True
+     for _ in range(max_new):
+         if cache is not None and not fresh:
+diff --git a/model.py b/model.py
+--- a/model.py
++++ b/model.py
+@@ -63,7 +63,10 @@ class GPT(nn.Module):
+         those in the cache, and they are added to it."""
+         length = tokens.shape[1]
+         seen = cache.length if cache is not None else 0
+-        place = torch.arange(seen, seen + length).clamp(max=self.context - 1)
++        if real is None:
++            place = torch.arange(seen, seen + length)
++        else:
++            place = (real.cumsum(dim=1) - 1).clamp(min=0)[:, -length:]
+         x = self.tokens(tokens) + self.positions(place)
+         mask = causal_mask(length, min(seen + length, self.context))
+         if real is not None:

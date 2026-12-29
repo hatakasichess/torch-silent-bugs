@@ -1,0 +1,88 @@
+{
+  "title": "Answers depend on the batch and on the cache",
+  "bug": "Padding shifts the positions of short prompts, steps with the cache look at the padding, and a full cache drops old tokens without moving the positions",
+  "fail_to_pass": [
+    "batch_with_cache",
+    "batch_without_cache",
+    "longer_than_the_context",
+    "batch_longer_than_the_context",
+    "stop_in_a_batch"
+  ],
+  "pass_to_pass": [
+    "one_length_unchanged",
+    "cache_saves_work",
+    "scores_unchanged"
+  ],
+  "solutions": {
+    "reference": {
+      "kind": "valid",
+      "about": "counts positions from the first real token, keeps the padding hidden in every step, and computes the window again when a text is longer than the context"
+    },
+    "valid-one-by-one": {
+      "kind": "valid",
+      "about": "completes the prompts one after the other, with a cache for each until the context is full"
+    },
+    "valid-groups-of-one-length": {
+      "kind": "valid",
+      "about": "makes one batch for all prompts of the same length, so there is no padding"
+    },
+    "wrong-positions-only": {
+      "kind": "wrong",
+      "about": "corrects the positions of the first step; later steps still see the padding and count it",
+      "fails": [
+        "batch_with_cache",
+        "longer_than_the_context",
+        "batch_longer_than_the_context",
+        "stop_in_a_batch"
+      ]
+    },
+    "wrong-mask-only": {
+      "kind": "wrong",
+      "about": "hides the padding in every step; the positions are still shifted",
+      "fails": [
+        "batch_with_cache",
+        "batch_without_cache",
+        "longer_than_the_context",
+        "batch_longer_than_the_context",
+        "stop_in_a_batch"
+      ]
+    },
+    "wrong-context-forgotten": {
+      "kind": "wrong",
+      "about": "corrects batches, but not texts that are longer than the context",
+      "fails": [
+        "longer_than_the_context",
+        "batch_longer_than_the_context"
+      ]
+    },
+    "wrong-start-again-with-half": {
+      "kind": "wrong",
+      "about": "when the context is full, starts a new cache with the newer half of the text",
+      "fails": [
+        "longer_than_the_context",
+        "batch_longer_than_the_context",
+        "one_length_unchanged"
+      ]
+    },
+    "wrong-never-use-the-cache": {
+      "kind": "wrong",
+      "about": "right answers, but every step computes the whole text again",
+      "fails": [
+        "cache_saves_work"
+      ]
+    },
+    "wrong-positions-from-the-end": {
+      "kind": "wrong",
+      "about": "gives the newest token always the last position, so that all texts agree with each other but not with the README",
+      "fails": [
+        "batch_with_cache",
+        "batch_without_cache",
+        "longer_than_the_context",
+        "batch_longer_than_the_context",
+        "stop_in_a_batch",
+        "one_length_unchanged",
+        "scores_unchanged"
+      ]
+    }
+  }
+}

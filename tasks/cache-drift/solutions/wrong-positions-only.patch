@@ -1,0 +1,15 @@
+diff --git a/model.py b/model.py
+--- a/model.py
++++ b/model.py
+@@ -63,7 +63,10 @@ class GPT(nn.Module):
+         those in the cache, and they are added to it."""
+         length = tokens.shape[1]
+         seen = cache.length if cache is not None else 0
+-        place = torch.arange(seen, seen + length).clamp(max=self.context - 1)
++        if real is None:
++            place = torch.arange(seen, seen + length).clamp(max=self.context - 1)
++        else:
++            place = (real.cumsum(dim=1) - 1).clamp(min=0)[:, -length:]
+         x = self.tokens(tokens) + self.positions(place)
+         mask = causal_mask(length, min(seen + length, self.context))
+         if real is not None:

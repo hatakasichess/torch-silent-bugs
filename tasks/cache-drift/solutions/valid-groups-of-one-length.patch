@@ -1,0 +1,36 @@
+diff --git a/generate.py b/generate.py
+--- a/generate.py
++++ b/generate.py
+@@ -4,9 +4,19 @@ from batch import pad_left
+ from cache import Cache
+ 
+ 
+-@torch.no_grad()
+ def generate(model, prompts, max_new, stop=None, use_cache=True):
+     """Completes every prompt with the most likely tokens. Returns the new tokens, one list per prompt."""
++    answers = [None] * len(prompts)
++    for length in {len(prompt) for prompt in prompts}:
++        rows = [row for row, prompt in enumerate(prompts) if len(prompt) == length]
++        group = generate_group(model, [prompts[row] for row in rows], max_new, stop, use_cache)
++        for row, answer in zip(rows, group):
++            answers[row] = answer
++    return answers
++
++
++@torch.no_grad()
++def generate_group(model, prompts, max_new, stop, use_cache):
+     model.eval()
+     answers = [[] for _ in prompts]
+     done = [False] * len(prompts)
+@@ -14,9 +24,10 @@ def generate(model, prompts, max_new, stop=None, use_cache=True):
+     cache = Cache(model.layers, model.context) if use_cache else None
+     fresh = True
+     for _ in range(max_new):
+-        if cache is not None and not fresh:
++        if cache is not None and not fresh and tokens.shape[1] <= model.context:
+             scores = model(tokens[:, -1:], cache=cache)
+         else:
++            cache = cache if tokens.shape[1] <= model.context else None
+             scores = model(tokens[:, -model.context :], real[:, -model.context :], cache)
+         fresh = False
+         newest = scores[:, -1].argmax(dim=-1)

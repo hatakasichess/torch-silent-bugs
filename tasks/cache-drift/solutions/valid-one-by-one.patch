@@ -1,0 +1,27 @@
+diff --git a/generate.py b/generate.py
+--- a/generate.py
++++ b/generate.py
+@@ -4,9 +4,13 @@ from batch import pad_left
+ from cache import Cache
+ 
+ 
+-@torch.no_grad()
+ def generate(model, prompts, max_new, stop=None, use_cache=True):
+     """Completes every prompt with the most likely tokens. Returns the new tokens, one list per prompt."""
++    return [complete(model, [prompt], max_new, stop, use_cache)[0] for prompt in prompts]
++
++
++@torch.no_grad()
++def complete(model, prompts, max_new, stop, use_cache):
+     model.eval()
+     answers = [[] for _ in prompts]
+     done = [False] * len(prompts)
+@@ -14,6 +18,8 @@ def generate(model, prompts, max_new, stop=None, use_cache=True):
+     cache = Cache(model.layers, model.context) if use_cache else None
+     fresh = True
+     for _ in range(max_new):
++        if tokens.shape[1] > model.context:
++            cache = None
+         if cache is not None and not fresh:
+             scores = model(tokens[:, -1:], cache=cache)
+         else:

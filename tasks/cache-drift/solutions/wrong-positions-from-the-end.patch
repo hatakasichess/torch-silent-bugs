@@ -1,0 +1,33 @@
+diff --git a/generate.py b/generate.py
+--- a/generate.py
++++ b/generate.py
+@@ -14,8 +14,10 @@ def generate(model, prompts, max_new, stop=None, use_cache=True):
+     cache = Cache(model.layers, model.context) if use_cache else None
+     fresh = True
+     for _ in range(max_new):
++        if tokens.shape[1] > model.context:
++            cache = None  # the window moves, and with it the position of every token
+         if cache is not None and not fresh:
+-            scores = model(tokens[:, -1:], cache=cache)
++            scores = model(tokens[:, -1:], real, cache)
+         else:
+             scores = model(tokens[:, -model.context :], real[:, -model.context :], cache)
+         fresh = False
+diff --git a/model.py b/model.py
+--- a/model.py
++++ b/model.py
+@@ -59,11 +59,11 @@ class GPT(nn.Module):
+     def forward(self, tokens, real=None, cache=None):
+         """(batch, length) -> scores of the next token, (batch, length, vocabulary).
+ 
+-        `real` is false for padding, with the shape of `tokens`. With a cache, `tokens` are the ones that come after
+-        those in the cache, and they are added to it."""
++        `real` is false for padding. It covers the tokens in the cache and the new ones. With a cache, `tokens` are the
++        ones that come after those in the cache, and they are added to it."""
+         length = tokens.shape[1]
+         seen = cache.length if cache is not None else 0
+-        place = torch.arange(seen, seen + length).clamp(max=self.context - 1)
++        place = torch.arange(self.context - length, self.context)
+         x = self.tokens(tokens) + self.positions(place)
+         mask = causal_mask(length, min(seen + length, self.context))
+         if real is not None:

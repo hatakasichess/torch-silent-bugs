@@ -1,0 +1,12 @@
+diff --git a/generate.py b/generate.py
+--- a/generate.py
++++ b/generate.py
+@@ -15,7 +15,7 @@ def generate(model, prompts, max_new, stop=None, use_cache=True):
+     fresh = True
+     for _ in range(max_new):
+         if cache is not None and not fresh:
+-            scores = model(tokens[:, -1:], cache=cache)
++            scores = model(tokens[:, -1:], real[:, -model.context :], cache)
+         else:
+             scores = model(tokens[:, -model.context :], real[:, -model.context :], cache)
+         fresh = False
