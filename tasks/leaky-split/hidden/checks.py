@@ -2,8 +2,9 @@ import cases
 import torch
 from measure import at_least, at_most, distance, true
 
-GAP = 0.09  # see results/calibration.json
-FIT = 0.8
+# Between the numbers of valid and wrong solutions with five seeds, see results/calibration.json.
+GAP = 0.17
+FIT = 0.75
 
 
 def runs(seen):

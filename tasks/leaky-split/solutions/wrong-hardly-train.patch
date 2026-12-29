@@ -6,7 +6,7 @@ diff --git a/experiment.py b/experiment.py
      keep_columns: int = 16
      width: int = 32
 -    steps: int = 150
-+    steps: int = 2
++    steps: int = 1
      lr: float = 0.01
      seed: int = 0
  

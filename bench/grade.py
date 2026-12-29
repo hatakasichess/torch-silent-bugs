@@ -85,7 +85,8 @@ def judge(task: Task, observations: list[Observations]) -> list[Verdict]:
         make_readable(root)
         done = sandbox.run(["python", "/task/judge.py"], {checks: "/task", data: "/observations"}, timeout=900)
     if done.timed_out or done.flooded or done.exit_code:
-        raise HarnessError(f"{task.name}: the judge did not finish: {done.stderr[-2000:]}")
+        how = f"timeout {done.timed_out}, exit code {done.exit_code}"
+        raise HarnessError(f"{task.name}: the judge did not finish ({how}): {done.stderr[-2000:]}")
     return [verdict(task, item, found) for item, found in zip(observations, json.loads(done.stdout), strict=True)]
 
 

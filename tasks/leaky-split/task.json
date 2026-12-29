@@ -86,7 +86,7 @@
     },
     "wrong-hardly-train": {
       "kind": "wrong",
-      "about": "corrects the split, and also stops the training after two steps against overfitting, so the model learns almost nothing",
+      "about": "corrects the split, and also stops the training after one step against overfitting, so the model learns almost nothing",
       "fails": [
         "still_learns"
       ]
