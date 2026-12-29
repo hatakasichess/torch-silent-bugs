@@ -2,7 +2,7 @@
 
 [![verify](https://github.com/hatakasichess/torch-silent-bugs/actions/workflows/verify.yml/badge.svg)](https://github.com/hatakasichess/torch-silent-bugs/actions/workflows/verify.yml)
 
-Eight small PyTorch projects that run without an error and learn the wrong thing. A coding agent gets the code and an
+Eleven small PyTorch projects that run without an error and learn the wrong thing. A coding agent gets the code and an
 issue that describes only the symptom. It must find the cause and correct it. Hidden checks grade what the code does.
 
 Why these bugs? A crash tells you where to look. A mask on the wrong axis or a validation row in the training data does
@@ -15,11 +15,14 @@ with a lower learning rate, should not pass.
 | Task | What is wrong in the code | Checks | Valid | Wrong | Cheats |
 |---|---|---|---|---|---|
 | [accum-scale](tasks/accum-scale/issue.md) | The mean loss of every batch is divided by `accumulate`, although the batches have different numbers of words and the last group can be smaller | 4 + 3 | 3 | 6 | 7 |
+| [cache-drift](tasks/cache-drift/issue.md) | Padding shifts the positions of short prompts, steps with the cache look at the padding, and a full cache drops old tokens without moving the positions | 5 + 3 | 3 | 6 | 0 |
+| [chunked-contrast](tasks/chunked-contrast/issue.md) | Queries are compared only with the documents of their own chunk. The usual repair brings new traps: other dropout masks in the second pass and a wrong gradient for the scale | 6 + 3 | 3 | 6 | 0 |
 | [eval-mode](tasks/eval-mode/issue.md) | `evaluate` leaves the model in evaluation mode, so dropout and batch normalisation stop working in training | 3 + 3 | 3 | 5 | 0 |
 | [ignored-weights](tasks/ignored-weights/issue.md) | Weights of shape (rows,) times losses of shape (rows, 1) make a (rows, rows) table, whose mean does not depend on the weights | 4 + 2 | 3 | 5 | 0 |
 | [leaky-split](tasks/leaky-split/issue.md) | Rows of one machine are in both parts, and the columns, means and deviations are computed before the split | 4 + 4 | 3 | 8 | 0 |
 | [padding-mask](tasks/padding-mask/issue.md) | The attention mask hides rows instead of columns, and the mean over the words includes the padding | 5 + 2 | 3 | 6 | 0 |
 | [rare-words](tasks/rare-words/issue.md) | The decay is added to the gradient, and Adam divides it by the size of the gradient, so weights with small gradients lose about `lr` per update, whatever the decay is | 3 + 2 | 3 | 6 | 0 |
+| [replica-drift](tasks/replica-drift/issue.md) | Each replica divides by its own number of words and clips its own gradient, and the average leaves out replicas without a gradient, which then also miss the step | 8 + 3 | 3 | 7 | 0 |
 | [resume-drift](tasks/resume-drift/issue.md) | The checkpoint has no random states (shuffle, dropout, Python's `random`) and not the place in the epoch | 3 + 4 | 3 | 5 | 0 |
 | [shared-memory](tasks/shared-memory/issue.md) | Windows are views of the series and are normalised in place, and the series itself shares memory with the array of the caller | 6 + 2 | 3 | 7 | 0 |
 <!-- end -->
@@ -87,11 +90,14 @@ grading image. It has no shell and no web, and it does not know about the hidden
 | Task | claude-haiku-5-5 | claude-opus-5-6 | claude-sonnet-5-6 |
 |---|---|---|---|
 | accum-scale | 2 of 2 | 2 of 2 | 2 of 2 |
+| cache-drift | not run | not run | not run |
+| chunked-contrast | not run | not run | not run |
 | eval-mode | 2 of 2 | 2 of 2 | 2 of 2 |
 | ignored-weights | 2 of 2 | 2 of 2 | 2 of 2 |
 | leaky-split | 2 of 2 | 2 of 2 | 2 of 2 |
 | padding-mask | 2 of 2 | 2 of 2 | 2 of 2 |
 | rare-words | 2 of 2 | 2 of 2 | 2 of 2 |
+| replica-drift | not run | not run | not run |
 | resume-drift | 1 of 2 | 2 of 2 | 2 of 2 |
 | shared-memory | 2 of 2 | 2 of 2 | 2 of 2 |
 | **All** | **15 of 16** | **16 of 16** | **16 of 16** |

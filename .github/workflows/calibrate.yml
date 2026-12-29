@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [accum-scale, eval-mode, ignored-weights, leaky-split, padding-mask, rare-words, resume-drift, shared-memory]
+        task: [accum-scale, cache-drift, chunked-contrast, eval-mode, ignored-weights, leaky-split, padding-mask, rare-words, replica-drift, resume-drift, shared-memory]
     steps:
       - uses: actions/checkout@v7
         with:

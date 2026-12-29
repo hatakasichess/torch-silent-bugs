@@ -70,11 +70,14 @@ jobs:
       matrix:
         task:
           - accum-scale
+          - cache-drift
+          - chunked-contrast
           - eval-mode
           - ignored-weights
           - leaky-split
           - padding-mask
           - rare-words
+          - replica-drift
           - resume-drift
           - shared-memory
     steps:
