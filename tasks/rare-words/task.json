@@ -67,6 +67,16 @@
         "small_decay",
         "large_decay"
       ]
+    },
+    "wrong-other-optimizer": {
+      "kind": "wrong",
+      "about": "changes Adam to SGD, where the decay is right but the training is another one",
+      "fails": [
+        "small_decay",
+        "large_decay",
+        "no_decay_unchanged",
+        "biases_and_normalisation_have_no_decay"
+      ]
     }
   }
 }

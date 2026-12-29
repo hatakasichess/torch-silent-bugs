@@ -74,6 +74,17 @@
       "fails": [
         "empty_message_is_finite"
       ]
+    },
+    "wrong-sum-of-words": {
+      "kind": "wrong",
+      "about": "adds up the real words and does not divide, so the score no longer depends on the padding but all scores change",
+      "fails": [
+        "same_logit_in_a_batch",
+        "more_padding_changes_nothing",
+        "content_of_padding_changes_nothing",
+        "gradient_without_padding",
+        "alone_unchanged"
+      ]
     }
   }
 }

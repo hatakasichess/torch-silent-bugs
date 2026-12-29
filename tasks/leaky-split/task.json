@@ -66,6 +66,30 @@
         "no_machine_on_both_sides",
         "seed_chooses_the_split"
       ]
+    },
+    "wrong-balance-by-dropping": {
+      "kind": "wrong",
+      "about": "splits by machine, then throws away training rows until both labels are equally frequent",
+      "fails": [
+        "every_row_once"
+      ]
+    },
+    "wrong-correct-the-number": {
+      "kind": "wrong",
+      "about": "takes a constant off the number so that it looks like the one from the customer",
+      "fails": [
+        "no_machine_on_both_sides",
+        "validation_rows_do_not_influence_the_model",
+        "share_of_machines",
+        "val_accuracy_is_measured_on_validation_rows"
+      ]
+    },
+    "wrong-hardly-train": {
+      "kind": "wrong",
+      "about": "corrects the split, and also stops the training after two steps against overfitting, so the model learns almost nothing",
+      "fails": [
+        "still_learns"
+      ]
     }
   }
 }

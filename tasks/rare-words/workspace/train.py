@@ -39,4 +39,6 @@ if __name__ == "__main__":
         model = TextClassifier()
         train(model, texts, topics, Config(weight_decay=weight_decay))
         size = model.words.weight.norm(dim=1)
-        print(f"weight_decay={weight_decay}: frequent words {size[:20].mean():.2f}, rare words {size[-100:].mean():.2f}")
+        print(
+            f"weight_decay={weight_decay}: frequent words {size[:20].mean():.2f}, rare words {size[-100:].mean():.2f}"
+        )
