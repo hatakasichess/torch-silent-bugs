@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from bench.task import build, load_task, task_names
+from bench.task import ROOT, build, load_task, task_names
 
 
 class Tasks(unittest.TestCase):
@@ -37,6 +37,11 @@ class Tasks(unittest.TestCase):
             unused = sorted(set(task.checks) - used)
             allowed = json.loads((task.folder / "task.json").read_text(encoding="utf-8")).get("never_failed", [])
             self.assertEqual(unused, sorted(allowed), name)
+
+    def test_ci_grades_every_task(self):
+        workflow = (ROOT / ".github" / "workflows" / "verify.yml").read_text(encoding="utf-8")
+        listed = re.findall(r"^          - ([a-z-]+)$", workflow, re.M)
+        self.assertEqual(sorted(listed), task_names())
 
     def test_every_patch_applies(self):
         for name in task_names():

@@ -1,0 +1,75 @@
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# No secrets and no model calls.
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install ruff==0.17.8
+      - run: ruff check .
+      - run: ruff format --check .
+
+  harness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: docker build -t torch-silent-bugs:torch-2.16.0 docker
+      - name: Test the harness
+        run: python -m unittest discover -s tests -t .
+      - name: The visible tests pass on the starting code
+        run: |
+          for task in tasks/*/; do
+            echo "$task"
+            docker run --rm --network none --volume "$PWD/$task/workspace:/repo:ro" --workdir /repo \
+              torch-silent-bugs:torch-2.16.0 python -m pytest -q -p no:cacheprovider tests
+          done
+
+  verdicts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        task:
+          - accum-scale
+          - eval-mode
+          - ignored-weights
+          - leaky-split
+          - padding-mask
+          - rare-words
+          - resume-drift
+          - shared-memory
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: docker build -t torch-silent-bugs:torch-2.16.0 docker
+      - name: Every verdict is as expected
+        # With "shell: bash" the step fails if the command fails, although tee succeeds.
+        shell: bash
+        run: python -m bench verify ${{ matrix.task }} | tee -a "$GITHUB_STEP_SUMMARY"

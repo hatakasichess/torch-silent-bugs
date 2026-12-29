@@ -1,0 +1,32 @@
+name: calibrate
+
+# Started by hand. Grades every solution with five seeds and keeps the distance of every number to its limit.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  seeds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [accum-scale, eval-mode, ignored-weights, leaky-split, padding-mask, rare-words, resume-drift, shared-memory]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: docker build -t torch-silent-bugs:torch-2.16.0 docker
+      - run: rm -f results/calibration.json
+      - run: python -m bench calibrate ${{ matrix.task }} --seeds 1 2 3 4 5
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: calibration-${{ matrix.task }}
+          path: results/calibration.json
