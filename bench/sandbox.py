@@ -25,7 +25,9 @@ class RunResult:
     flooded: bool
 
 
-def docker_command(name: str, command: list[str], mounts: dict[Path, str], workdir: str, env: dict[str, str]) -> list[str]:
+def docker_command(
+    name: str, command: list[str], mounts: dict[Path, str], workdir: str, env: dict[str, str]
+) -> list[str]:
     """`mounts` maps a path on the host to a path in the container. All mounts are read-only."""
     args = [
         "docker", "run", "--rm", "--name", name,

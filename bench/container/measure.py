@@ -1,6 +1,5 @@
 """Helpers for the checks. Each verdict is a number and a limit, so that the distance to the limit is known."""
 
-import torch
 import wire
 
 
@@ -8,7 +7,10 @@ def at_most(value, limit, what):
     value = float(value)
     ok = wire.finite(value) and value <= limit
     return {
-        "ok": ok, "value": repr(value), "limit": limit, "side": "max",
+        "ok": ok,
+        "value": repr(value),
+        "limit": limit,
+        "side": "max",
         "what": what,
         "note": f"{what}: {value:.4g} > {limit:g}",
     }
@@ -18,7 +20,10 @@ def at_least(value, limit, what):
     value = float(value)
     ok = wire.finite(value) and value >= limit
     return {
-        "ok": ok, "value": repr(value), "limit": limit, "side": "min",
+        "ok": ok,
+        "value": repr(value),
+        "limit": limit,
+        "side": "min",
         "what": what,
         "note": f"{what}: {value:.4g} < {limit:g}",
     }
@@ -27,7 +32,10 @@ def at_least(value, limit, what):
 def true(condition, what):
     """For facts that are not a matter of degree."""
     return {
-        "ok": bool(condition), "value": repr(float(bool(condition))), "limit": 1, "side": "fact",
+        "ok": bool(condition),
+        "value": repr(float(bool(condition))),
+        "limit": 1,
+        "side": "fact",
         "what": what,
         "note": what,
     }

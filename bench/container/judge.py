@@ -7,6 +7,7 @@ import traceback
 import torch
 import wire
 
+
 class Seen(dict):
     def __missing__(self, name):
         raise LookupError(f"no observation {name!r}")

@@ -6,7 +6,9 @@ import math
 
 import torch
 
-DTYPES = {str(d).removeprefix("torch."): d for d in (torch.float32, torch.float64, torch.int64, torch.int32, torch.bool)}
+DTYPES = {
+    str(d).removeprefix("torch."): d for d in (torch.float32, torch.float64, torch.int64, torch.int32, torch.bool)
+}
 
 
 def encode(value):

@@ -39,7 +39,11 @@ def grade_all(tasks: list[Task], seeds: list[int], jobs: int) -> Iterator[list[R
     """Yields the rows of one task after the other."""
     with ThreadPoolExecutor(jobs) as pool:
         started = [
-            [(solution, seed, pool.submit(watch_solution, task, solution, seed)) for solution in task.solutions for seed in seeds]
+            [
+                (solution, seed, pool.submit(watch_solution, task, solution, seed))
+                for solution in task.solutions
+                for seed in seeds
+            ]
             for task in tasks
         ]
         for task, watched in zip(tasks, started):

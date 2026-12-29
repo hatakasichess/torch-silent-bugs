@@ -1,0 +1,14 @@
+line-length = 120
+target-version = "py313"
+extend-exclude = ["results"]
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = [
+    "B905",   # zip without strict: used where the lengths are equal by construction
+    "RUF005", # list concatenation is fine
+    "SIM905", # a long string with split is easier to read than the list
+]
+
+[lint.isort]
+known-first-party = ["bench", "data", "model", "train", "trainer", "experiment", "losses", "optimizer", "run", "score", "windows", "backtest"]
