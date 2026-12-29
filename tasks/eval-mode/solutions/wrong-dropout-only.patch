@@ -1,0 +1,20 @@
+diff --git a/trainer.py b/trainer.py
+--- a/trainer.py
++++ b/trainer.py
+@@ -47,11 +47,15 @@ class Trainer:
+     def evaluate(self, validation, batch_size=64):
+         """Returns (mean loss, accuracy)."""
+         inputs, labels = validation
+-        self.model.eval()
++        dropouts = [module for module in self.model.modules() if isinstance(module, torch.nn.Dropout)]
++        for module in dropouts:
++            module.eval()
+         loss = right = 0.0
+         for start in range(0, len(labels), batch_size):
+             scores = self.model(inputs[start : start + batch_size])
+             expected = labels[start : start + batch_size]
+             loss += F.cross_entropy(scores, expected, reduction="sum").item()
+             right += (scores.argmax(-1) == expected).sum().item()
++        for module in dropouts:
++            module.train()
+         return loss / len(labels), right / len(labels)

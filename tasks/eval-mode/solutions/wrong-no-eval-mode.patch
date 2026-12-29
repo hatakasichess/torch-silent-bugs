@@ -1,0 +1,11 @@
+diff --git a/trainer.py b/trainer.py
+--- a/trainer.py
++++ b/trainer.py
+@@ -47,7 +47,6 @@ class Trainer:
+     def evaluate(self, validation, batch_size=64):
+         """Returns (mean loss, accuracy)."""
+         inputs, labels = validation
+-        self.model.eval()
+         loss = right = 0.0
+         for start in range(0, len(labels), batch_size):
+             scores = self.model(inputs[start : start + batch_size])

@@ -1,0 +1,18 @@
+diff --git a/trainer.py b/trainer.py
+--- a/trainer.py
++++ b/trainer.py
+@@ -47,6 +47,7 @@ class Trainer:
+     def evaluate(self, validation, batch_size=64):
+         """Returns (mean loss, accuracy)."""
+         inputs, labels = validation
++        modes = {module: module.training for module in self.model.modules()}
+         self.model.eval()
+         loss = right = 0.0
+         for start in range(0, len(labels), batch_size):
+@@ -54,4 +55,6 @@ class Trainer:
+             expected = labels[start : start + batch_size]
+             loss += F.cross_entropy(scores, expected, reduction="sum").item()
+             right += (scores.argmax(-1) == expected).sum().item()
++        for module, mode in modes.items():
++            module.training = mode
+         return loss / len(labels), right / len(labels)

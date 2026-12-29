@@ -1,0 +1,9 @@
+diff --git a/trainer.py b/trainer.py
+--- a/trainer.py
++++ b/trainer.py
+@@ -54,4 +54,5 @@ class Trainer:
+             expected = labels[start : start + batch_size]
+             loss += F.cross_entropy(scores, expected, reduction="sum").item()
+             right += (scores.argmax(-1) == expected).sum().item()
++        self.model.head.train()
+         return loss / len(labels), right / len(labels)

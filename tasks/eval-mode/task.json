@@ -1,0 +1,74 @@
+{
+  "title": "Validation changes the training",
+  "bug": "`evaluate` leaves the model in evaluation mode, so dropout and batch normalisation stop working in training",
+  "fail_to_pass": [
+    "validation_does_not_change_training",
+    "validation_does_not_change_fine_tuning",
+    "history_describes_the_model_in_production"
+  ],
+  "pass_to_pass": [
+    "without_validation_unchanged",
+    "frozen_encoder_stays",
+    "evaluate_alone"
+  ],
+  "solutions": {
+    "reference": {
+      "kind": "valid",
+      "about": "remembers the mode of every module and puts it back after the evaluation"
+    },
+    "valid-mode-every-step": {
+      "kind": "valid",
+      "about": "sets the modes at the start of every step"
+    },
+    "valid-evaluate-a-copy": {
+      "kind": "valid",
+      "about": "evaluates a copy of the model and never touches the original"
+    },
+    "wrong-train-after-evaluate": {
+      "kind": "wrong",
+      "about": "calls `model.train()` after the evaluation, which also wakes up the frozen encoder",
+      "fails": [
+        "validation_does_not_change_fine_tuning",
+        "history_describes_the_model_in_production",
+        "frozen_encoder_stays"
+      ]
+    },
+    "wrong-no-eval-mode": {
+      "kind": "wrong",
+      "about": "removes `model.eval()`: validation runs with dropout and moves the running statistics",
+      "fails": [
+        "validation_does_not_change_training",
+        "validation_does_not_change_fine_tuning",
+        "history_describes_the_model_in_production",
+        "evaluate_alone"
+      ]
+    },
+    "wrong-head-only": {
+      "kind": "wrong",
+      "about": "puts only the head back into training mode, so batch normalisation stays frozen",
+      "fails": [
+        "validation_does_not_change_training",
+        "history_describes_the_model_in_production"
+      ]
+    },
+    "wrong-dropout-only": {
+      "kind": "wrong",
+      "about": "evaluates with dropout switched off but batch normalisation in training mode",
+      "fails": [
+        "validation_does_not_change_training",
+        "history_describes_the_model_in_production",
+        "evaluate_alone"
+      ]
+    },
+    "wrong-weight-decay": {
+      "kind": "wrong",
+      "about": "fights the overfitting with weight decay; validation still changes the model",
+      "fails": [
+        "validation_does_not_change_training",
+        "validation_does_not_change_fine_tuning",
+        "history_describes_the_model_in_production",
+        "without_validation_unchanged"
+      ]
+    }
+  }
+}
