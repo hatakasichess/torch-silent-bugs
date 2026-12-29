@@ -1,0 +1,51 @@
+diff --git a/model.py b/model.py
+index dd438c4..4a8aa88 100644
+--- a/model.py
++++ b/model.py
+@@ -59,9 +59,15 @@ class Scorer(nn.Module):
+ 
+     def forward(self, tokens, real):
+         """(batch, length) and a mask of the same shape -> one logit per message, shape (batch,)"""
++        # A message without any word is scored from its first padding token, as it is when it is alone.
++        first = torch.arange(tokens.shape[1], device=real.device) == 0
++        used = real | (first & ~real.any(dim=1, keepdim=True))
++
+         x = self.embedding(tokens) + positions(tokens.shape[1], self.embedding.embedding_dim)
+-        mask = real[:, None, :, None]
++        mask = used[:, None, None, :]  # no position may attend to padding
+         for block in self.blocks:
+             x = block(x, mask)
+         x = self.norm(x)
+-        return self.head(x.mean(dim=1)).squeeze(-1)
++        weights = used.unsqueeze(-1).to(x.dtype)
++        mean = (x * weights).sum(dim=1) / weights.sum(dim=1)
++        return self.head(mean).squeeze(-1)
+diff --git a/tests/test_score.py b/tests/test_score.py
+index 5e1f61f..02c302d 100644
+--- a/tests/test_score.py
++++ b/tests/test_score.py
+@@ -19,6 +19,24 @@ def test_pad():
+     assert real.tolist() == [[True, True, True], [True, False, False]]
+ 
+ 
++def test_score_does_not_depend_on_the_batch():
++    torch.manual_seed(0)
++    model = Scorer()
++    messages = ["help", "zebra", "", "my account is blocked", "please " * 40 + "help"]
++    alone = [score_messages(model, [message])[0] for message in messages]
++    for batch_size in (2, 3, 32):
++        together = score_messages(model, messages, batch_size=batch_size)
++        torch.testing.assert_close(torch.tensor(together), torch.tensor(alone), atol=1e-5, rtol=0)
++
++
++def test_padding_content_is_ignored():
++    torch.manual_seed(0)
++    model = Scorer().eval()
++    tokens, real = pad([[3, 4, 5], [6]])
++    changed = tokens.masked_fill(~real, 9)
++    torch.testing.assert_close(model(changed, real), model(tokens, real))
++
++
+ def test_scores():
+     torch.manual_seed(0)
+     scores = score_messages(Scorer(), ["help my account is blocked", "thanks", "zebra"])

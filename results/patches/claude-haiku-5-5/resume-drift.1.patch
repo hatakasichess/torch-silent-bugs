@@ -1,0 +1,70 @@
+diff --git a/tests/test_trainer.py b/tests/test_trainer.py
+index ff19d09..493a1ea 100644
+--- a/tests/test_trainer.py
++++ b/tests/test_trainer.py
+@@ -13,6 +13,22 @@ def test_learns():
+     assert sum(history[-20:]) < 0.7 * sum(history[:20])
+ 
+ 
++def test_interrupted_run_matches_uninterrupted_run(tmp_path):
++    whole = new_trainer()
++    whole.train(60)
++    # 7 does not divide the epoch length (100), so interruptions fall mid-epoch.
++    interrupted = new_trainer()
++    interrupted.train(7)
++    interrupted.save(tmp_path / "checkpoint.pt")
++    for until in [14, 21, 28, 35, 42, 49, 56, 60]:
++        interrupted = new_trainer()
++        interrupted.load(tmp_path / "checkpoint.pt")
++        interrupted.train(until)
++        interrupted.save(tmp_path / "checkpoint.pt")
++    for a, b in zip(whole.model.parameters(), interrupted.model.parameters()):
++        assert torch.equal(a, b)
++
++
+ def test_load_restores_weights_and_step(tmp_path):
+     first = new_trainer()
+     first.train(7)
+diff --git a/trainer.py b/trainer.py
+index a6b8d89..e2f129f 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -1,3 +1,4 @@
++import os
+ import random
+ from dataclasses import dataclass
+ 
+@@ -56,12 +57,30 @@ class Trainer:
+         return history
+ 
+     def save(self, path):
+-        torch.save(
+-            {"model": self.model.state_dict(), "optimizer": self.optimizer.state_dict(), "step": self.step}, path
+-        )
++        state = {
++            "model": self.model.state_dict(),
++            "optimizer": self.optimizer.state_dict(),
++            "step": self.step,
++            "order": self.order,  # what is left of the current epoch
++            "shuffle": self.shuffle.get_state(),
++            "torch_rng": torch.get_rng_state(),  # dropout
++            "python_rng": random.getstate(),  # damage
++        }
++        # Write to a temporary file first, so an interruption during the write
++        # cannot leave a truncated checkpoint at `path`.
++        path = os.fspath(path)
++        temporary = path + ".tmp"
++        torch.save(state, temporary)
++        os.replace(temporary, path)
+ 
+     def load(self, path):
+         checkpoint = torch.load(path)
+         self.model.load_state_dict(checkpoint["model"])
+         self.optimizer.load_state_dict(checkpoint["optimizer"])
+         self.step = checkpoint["step"]
++        # Checkpoints from before these keys existed cannot restore them.
++        if "order" in checkpoint:
++            self.order = checkpoint["order"]
++            self.shuffle.set_state(checkpoint["shuffle"])
++            torch.set_rng_state(checkpoint["torch_rng"])
++            random.setstate(checkpoint["python_rng"])

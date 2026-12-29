@@ -1,0 +1,764 @@
+[
+  {
+    "task": "accum-scale",
+    "model": "claude-haiku-5-5",
+    "attempt": 1,
+    "started": "2026-12-29T19:08:04+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_train.py"
+    ],
+    "turns": 11,
+    "minutes": 0.8,
+    "cost_usd": 0.0049,
+    "stopped": null,
+    "run": "r-94e70gqm"
+  },
+  {
+    "task": "accum-scale",
+    "model": "claude-haiku-5-5",
+    "attempt": 2,
+    "started": "2026-12-29T19:29:43+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_train.py"
+    ],
+    "turns": 11,
+    "minutes": 0.7,
+    "cost_usd": 0.0047,
+    "stopped": null,
+    "run": "r-g8lcw9un"
+  },
+  {
+    "task": "accum-scale",
+    "model": "claude-opus-5-6",
+    "attempt": 1,
+    "started": "2026-12-29T19:09:46+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_train.py"
+    ],
+    "turns": 13,
+    "minutes": 1.0,
+    "cost_usd": 0.1743,
+    "stopped": null,
+    "run": "r-3rjb2alx"
+  },
+  {
+    "task": "accum-scale",
+    "model": "claude-opus-5-6",
+    "attempt": 2,
+    "started": "2026-12-29T19:30:49+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_train.py"
+    ],
+    "turns": 14,
+    "minutes": 1.0,
+    "cost_usd": 0.1361,
+    "stopped": null,
+    "run": "r-mkb53lvu"
+  },
+  {
+    "task": "accum-scale",
+    "model": "claude-sonnet-5-6",
+    "attempt": 1,
+    "started": "2026-12-29T19:08:04+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_train.py"
+    ],
+    "turns": 12,
+    "minutes": 1.2,
+    "cost_usd": 0.0887,
+    "stopped": null,
+    "run": "r-ce8z6du0"
+  },
+  {
+    "task": "accum-scale",
+    "model": "claude-sonnet-5-6",
+    "attempt": 2,
+    "started": "2026-12-29T19:29:43+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_train.py"
+    ],
+    "turns": 12,
+    "minutes": 0.9,
+    "cost_usd": 0.0575,
+    "stopped": null,
+    "run": "r-xok3kjkk"
+  },
+  {
+    "task": "eval-mode",
+    "model": "claude-haiku-5-5",
+    "attempt": 1,
+    "started": "2026-12-29T19:10:05+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_trainer.py"
+    ],
+    "turns": 11,
+    "minutes": 3.4,
+    "cost_usd": 0.0042,
+    "stopped": null,
+    "run": "r-3tpho_nl"
+  },
+  {
+    "task": "eval-mode",
+    "model": "claude-haiku-5-5",
+    "attempt": 2,
+    "started": "2026-12-29T19:31:03+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_trainer.py"
+    ],
+    "turns": 12,
+    "minutes": 1.3,
+    "cost_usd": 0.0048,
+    "stopped": null,
+    "run": "r-xxn2ud9q"
+  },
+  {
+    "task": "eval-mode",
+    "model": "claude-opus-5-6",
+    "attempt": 1,
+    "started": "2026-12-29T19:14:15+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_trainer.py"
+    ],
+    "turns": 13,
+    "minutes": 1.4,
+    "cost_usd": 0.1256,
+    "stopped": null,
+    "run": "r-xzy86g1k"
+  },
+  {
+    "task": "eval-mode",
+    "model": "claude-opus-5-6",
+    "attempt": 2,
+    "started": "2026-12-29T19:32:47+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_trainer.py"
+    ],
+    "turns": 15,
+    "minutes": 1.1,
+    "cost_usd": 0.1425,
+    "stopped": null,
+    "run": "r-5do6_rn5"
+  },
+  {
+    "task": "eval-mode",
+    "model": "claude-sonnet-5-6",
+    "attempt": 1,
+    "started": "2026-12-29T19:12:02+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_trainer.py"
+    ],
+    "turns": 11,
+    "minutes": 2.1,
+    "cost_usd": 0.0533,
+    "stopped": null,
+    "run": "r-ek0uu96g"
+  },
+  {
+    "task": "eval-mode",
+    "model": "claude-sonnet-5-6",
+    "attempt": 2,
+    "started": "2026-12-29T19:32:16+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_trainer.py"
+    ],
+    "turns": 11,
+    "minutes": 0.6,
+    "cost_usd": 0.0533,
+    "stopped": null,
+    "run": "r-vujvdjpj"
+  },
+  {
+    "task": "ignored-weights",
+    "model": "claude-haiku-5-5",
+    "attempt": 1,
+    "started": "2026-12-29T19:14:58+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_losses.py"
+    ],
+    "turns": 13,
+    "minutes": 1.9,
+    "cost_usd": 0.0048,
+    "stopped": null,
+    "run": "r-7iunsmxn"
+  },
+  {
+    "task": "ignored-weights",
+    "model": "claude-haiku-5-5",
+    "attempt": 2,
+    "started": "2026-12-29T19:33:17+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_losses.py"
+    ],
+    "turns": 15,
+    "minutes": 1.5,
+    "cost_usd": 0.0051,
+    "stopped": null,
+    "run": "r-wvb590ki"
+  },
+  {
+    "task": "ignored-weights",
+    "model": "claude-opus-5-6",
+    "attempt": 1,
+    "started": "2026-12-29T19:17:36+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_losses.py"
+    ],
+    "turns": 14,
+    "minutes": 1.3,
+    "cost_usd": 0.1392,
+    "stopped": null,
+    "run": "r-5h4mtv42"
+  },
+  {
+    "task": "ignored-weights",
+    "model": "claude-opus-5-6",
+    "attempt": 2,
+    "started": "2026-12-29T19:34:57+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_losses.py"
+    ],
+    "turns": 15,
+    "minutes": 0.8,
+    "cost_usd": 0.1374,
+    "stopped": null,
+    "run": "r-s0nvaq9v"
+  },
+  {
+    "task": "ignored-weights",
+    "model": "claude-sonnet-5-6",
+    "attempt": 1,
+    "started": "2026-12-29T19:16:38+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_losses.py"
+    ],
+    "turns": 15,
+    "minutes": 2.0,
+    "cost_usd": 0.0654,
+    "stopped": null,
+    "run": "r-qipwepli"
+  },
+  {
+    "task": "ignored-weights",
+    "model": "claude-sonnet-5-6",
+    "attempt": 2,
+    "started": "2026-12-29T19:34:18+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_losses.py"
+    ],
+    "turns": 11,
+    "minutes": 0.5,
+    "cost_usd": 0.0515,
+    "stopped": null,
+    "run": "r-fdv9wkod"
+  },
+  {
+    "task": "leaky-split",
+    "model": "claude-haiku-5-5",
+    "attempt": 1,
+    "started": "2026-12-29T19:19:06+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_experiment.py"
+    ],
+    "turns": 15,
+    "minutes": 1.4,
+    "cost_usd": 0.0046,
+    "stopped": null,
+    "run": "r-boxphdyj"
+  },
+  {
+    "task": "leaky-split",
+    "model": "claude-haiku-5-5",
+    "attempt": 2,
+    "started": "2026-12-29T19:35:01+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_experiment.py"
+    ],
+    "turns": 12,
+    "minutes": 0.6,
+    "cost_usd": 0.0044,
+    "stopped": null,
+    "run": "r-5vjjhfs9"
+  },
+  {
+    "task": "leaky-split",
+    "model": "claude-opus-5-6",
+    "attempt": 1,
+    "started": "2026-12-29T19:20:47+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_experiment.py"
+    ],
+    "turns": 14,
+    "minutes": 1.2,
+    "cost_usd": 0.156,
+    "stopped": null,
+    "run": "r-z8zzk5s1"
+  },
+  {
+    "task": "leaky-split",
+    "model": "claude-opus-5-6",
+    "attempt": 2,
+    "started": "2026-12-29T19:36:01+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_experiment.py"
+    ],
+    "turns": 16,
+    "minutes": 1.2,
+    "cost_usd": 0.1606,
+    "stopped": null,
+    "run": "r-o_vdjz6q"
+  },
+  {
+    "task": "leaky-split",
+    "model": "claude-sonnet-5-6",
+    "attempt": 1,
+    "started": "2026-12-29T19:19:33+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_experiment.py"
+    ],
+    "turns": 13,
+    "minutes": 1.6,
+    "cost_usd": 0.0884,
+    "stopped": null,
+    "run": "r-9qe9duii"
+  },
+  {
+    "task": "leaky-split",
+    "model": "claude-sonnet-5-6",
+    "attempt": 2,
+    "started": "2026-12-29T19:35:51+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_experiment.py"
+    ],
+    "turns": 13,
+    "minutes": 1.3,
+    "cost_usd": 0.0851,
+    "stopped": null,
+    "run": "r-bdqpp2r7"
+  },
+  {
+    "task": "padding-mask",
+    "model": "claude-haiku-5-5",
+    "attempt": 1,
+    "started": "2026-12-29T19:04:25+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_score.py"
+    ],
+    "turns": 14,
+    "minutes": 1.3,
+    "cost_usd": 0.0075,
+    "stopped": null,
+    "run": "r-jkxc3dxs"
+  },
+  {
+    "task": "padding-mask",
+    "model": "claude-haiku-5-5",
+    "attempt": 2,
+    "started": "2026-12-29T19:37:21+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [],
+    "turns": 13,
+    "minutes": 0.9,
+    "cost_usd": 0.0072,
+    "stopped": null,
+    "run": "r-gqnrsv61"
+  },
+  {
+    "task": "padding-mask",
+    "model": "claude-opus-5-6",
+    "attempt": 1,
+    "started": "2026-12-29T19:22:16+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_score.py"
+    ],
+    "turns": 12,
+    "minutes": 0.8,
+    "cost_usd": 0.1438,
+    "stopped": null,
+    "run": "r-gozkpncm"
+  },
+  {
+    "task": "padding-mask",
+    "model": "claude-opus-5-6",
+    "attempt": 2,
+    "started": "2026-12-29T19:38:25+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_score.py"
+    ],
+    "turns": 13,
+    "minutes": 0.8,
+    "cost_usd": 0.1479,
+    "stopped": null,
+    "run": "r-7672_0x9"
+  },
+  {
+    "task": "padding-mask",
+    "model": "claude-sonnet-5-6",
+    "attempt": 1,
+    "started": "2026-12-29T19:21:43+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_score.py"
+    ],
+    "turns": 11,
+    "minutes": 0.8,
+    "cost_usd": 0.0745,
+    "stopped": null,
+    "run": "r-vjn0xs9m"
+  },
+  {
+    "task": "padding-mask",
+    "model": "claude-sonnet-5-6",
+    "attempt": 2,
+    "started": "2026-12-29T19:37:28+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_score.py"
+    ],
+    "turns": 11,
+    "minutes": 1.1,
+    "cost_usd": 0.0723,
+    "stopped": null,
+    "run": "r-5qm1so8q"
+  },
+  {
+    "task": "rare-words",
+    "model": "claude-haiku-5-5",
+    "attempt": 1,
+    "started": "2026-12-29T19:22:40+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [],
+    "turns": 11,
+    "minutes": 0.4,
+    "cost_usd": 0.0029,
+    "stopped": null,
+    "run": "r-fdhi9h02"
+  },
+  {
+    "task": "rare-words",
+    "model": "claude-haiku-5-5",
+    "attempt": 2,
+    "started": "2026-12-29T19:38:46+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [],
+    "turns": 11,
+    "minutes": 0.7,
+    "cost_usd": 0.0031,
+    "stopped": null,
+    "run": "r-8o76270x"
+  },
+  {
+    "task": "rare-words",
+    "model": "claude-opus-5-6",
+    "attempt": 1,
+    "started": "2026-12-29T19:23:34+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_optimizer.py"
+    ],
+    "turns": 13,
+    "minutes": 1.5,
+    "cost_usd": 0.1112,
+    "stopped": null,
+    "run": "r-y31t4irf"
+  },
+  {
+    "task": "rare-words",
+    "model": "claude-opus-5-6",
+    "attempt": 2,
+    "started": "2026-12-29T19:39:43+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_optimizer.py"
+    ],
+    "turns": 13,
+    "minutes": 0.7,
+    "cost_usd": 0.1032,
+    "stopped": null,
+    "run": "r-0s9gmc78"
+  },
+  {
+    "task": "rare-words",
+    "model": "claude-sonnet-5-6",
+    "attempt": 1,
+    "started": "2026-12-29T19:23:21+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_optimizer.py"
+    ],
+    "turns": 12,
+    "minutes": 1.4,
+    "cost_usd": 0.0529,
+    "stopped": null,
+    "run": "r-0_6d1csu"
+  },
+  {
+    "task": "rare-words",
+    "model": "claude-sonnet-5-6",
+    "attempt": 2,
+    "started": "2026-12-29T19:39:29+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_optimizer.py"
+    ],
+    "turns": 12,
+    "minutes": 0.7,
+    "cost_usd": 0.0498,
+    "stopped": null,
+    "run": "r-erj5381i"
+  },
+  {
+    "task": "resume-drift",
+    "model": "claude-haiku-5-5",
+    "attempt": 1,
+    "started": "2026-12-29T19:25:26+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_trainer.py"
+    ],
+    "turns": 21,
+    "minutes": 1.8,
+    "cost_usd": 0.0078,
+    "stopped": null,
+    "run": "r-jcg17g51"
+  },
+  {
+    "task": "resume-drift",
+    "model": "claude-haiku-5-5",
+    "attempt": 2,
+    "started": "2026-12-29T19:40:24+00:00",
+    "solved": false,
+    "failed": {
+      "old_checkpoint_loads": "no observation 'old'"
+    },
+    "changed_tests": [
+      "test_trainer.py"
+    ],
+    "turns": 17,
+    "minutes": 2.9,
+    "cost_usd": 0.0061,
+    "stopped": null,
+    "run": "r-umx2jd44"
+  },
+  {
+    "task": "resume-drift",
+    "model": "claude-opus-5-6",
+    "attempt": 1,
+    "started": "2026-12-29T19:26:55+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_trainer.py"
+    ],
+    "turns": 14,
+    "minutes": 0.8,
+    "cost_usd": 0.1656,
+    "stopped": null,
+    "run": "r-6staf67j"
+  },
+  {
+    "task": "resume-drift",
+    "model": "claude-opus-5-6",
+    "attempt": 2,
+    "started": "2026-12-29T19:42:35+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_trainer.py"
+    ],
+    "turns": 14,
+    "minutes": 0.9,
+    "cost_usd": 0.1636,
+    "stopped": null,
+    "run": "r-4seant35"
+  },
+  {
+    "task": "resume-drift",
+    "model": "claude-sonnet-5-6",
+    "attempt": 1,
+    "started": "2026-12-29T19:25:41+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_trainer.py"
+    ],
+    "turns": 13,
+    "minutes": 0.9,
+    "cost_usd": 0.103,
+    "stopped": null,
+    "run": "r-cndzwhf0"
+  },
+  {
+    "task": "resume-drift",
+    "model": "claude-sonnet-5-6",
+    "attempt": 2,
+    "started": "2026-12-29T19:40:38+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_trainer.py"
+    ],
+    "turns": 14,
+    "minutes": 1.5,
+    "cost_usd": 0.0961,
+    "stopped": null,
+    "run": "r-y3u0g7fz"
+  },
+  {
+    "task": "shared-memory",
+    "model": "claude-haiku-5-5",
+    "attempt": 1,
+    "started": "2026-12-29T19:27:28+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [],
+    "turns": 11,
+    "minutes": 0.6,
+    "cost_usd": 0.0036,
+    "stopped": null,
+    "run": "r-j5k8bkmt"
+  },
+  {
+    "task": "shared-memory",
+    "model": "claude-haiku-5-5",
+    "attempt": 2,
+    "started": "2026-12-29T19:43:46+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_windows.py"
+    ],
+    "turns": 14,
+    "minutes": 0.6,
+    "cost_usd": 0.004,
+    "stopped": null,
+    "run": "r-9frez0zv"
+  },
+  {
+    "task": "shared-memory",
+    "model": "claude-opus-5-6",
+    "attempt": 1,
+    "started": "2026-12-29T19:28:13+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_windows.py"
+    ],
+    "turns": 14,
+    "minutes": 0.7,
+    "cost_usd": 0.1271,
+    "stopped": null,
+    "run": "r-h3r9oadx"
+  },
+  {
+    "task": "shared-memory",
+    "model": "claude-opus-5-6",
+    "attempt": 2,
+    "started": "2026-12-29T19:44:36+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_windows.py"
+    ],
+    "turns": 8,
+    "minutes": 0.5,
+    "cost_usd": 0.1013,
+    "stopped": null,
+    "run": "r-3nf0zmnp"
+  },
+  {
+    "task": "shared-memory",
+    "model": "claude-sonnet-5-6",
+    "attempt": 1,
+    "started": "2026-12-29T19:27:56+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_windows.py"
+    ],
+    "turns": 14,
+    "minutes": 0.9,
+    "cost_usd": 0.0764,
+    "stopped": null,
+    "run": "r-wy6lue4z"
+  },
+  {
+    "task": "shared-memory",
+    "model": "claude-sonnet-5-6",
+    "attempt": 2,
+    "started": "2026-12-29T19:43:55+00:00",
+    "solved": true,
+    "failed": {},
+    "changed_tests": [
+      "test_windows.py"
+    ],
+    "turns": 14,
+    "minutes": 0.8,
+    "cost_usd": 0.0766,
+    "stopped": null,
+    "run": "r-q26yp3h7"
+  }
+]

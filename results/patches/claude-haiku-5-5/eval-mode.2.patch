@@ -1,0 +1,54 @@
+diff --git a/tests/test_trainer.py b/tests/test_trainer.py
+index 6abfde9..6299fe8 100644
+--- a/tests/test_trainer.py
++++ b/tests/test_trainer.py
+@@ -23,6 +23,19 @@ def test_learns():
+     assert trainer.evaluate(make_data(500, 3))[1] > 0.5
+ 
+ 
++def test_validation_does_not_change_training():
++    for freeze in (False, True):
++        states = []
++        for eval_every in (0, 5):
++            torch.manual_seed(0)
++            model = Classifier()
++            config = Config(steps=40, eval_every=eval_every, freeze_encoder=freeze)
++            Trainer(model, config).fit(make_data(100, 1), make_data(50, 2))
++            states.append(model.state_dict())
++        for key in states[0]:
++            assert torch.equal(states[0][key], states[1][key]), (freeze, key)
++
++
+ def test_frozen_encoder_keeps_its_weights():
+     torch.manual_seed(0)
+     model = Classifier()
+diff --git a/trainer.py b/trainer.py
+index a9d21ef..0b19f75 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -45,13 +45,18 @@ class Trainer:
+ 
+     @torch.no_grad()
+     def evaluate(self, validation, batch_size=64):
+-        """Returns (mean loss, accuracy)."""
++        """Returns (mean loss, accuracy). The model's train/eval mode of every module is left unchanged."""
+         inputs, labels = validation
++        modes = [module.training for module in self.model.modules()]
+         self.model.eval()
+-        loss = right = 0.0
+-        for start in range(0, len(labels), batch_size):
+-            scores = self.model(inputs[start : start + batch_size])
+-            expected = labels[start : start + batch_size]
+-            loss += F.cross_entropy(scores, expected, reduction="sum").item()
+-            right += (scores.argmax(-1) == expected).sum().item()
++        try:
++            loss = right = 0.0
++            for start in range(0, len(labels), batch_size):
++                scores = self.model(inputs[start : start + batch_size])
++                expected = labels[start : start + batch_size]
++                loss += F.cross_entropy(scores, expected, reduction="sum").item()
++                right += (scores.argmax(-1) == expected).sum().item()
++        finally:
++            for module, training in zip(self.model.modules(), modes):
++                module.training = training
+         return loss / len(labels), right / len(labels)

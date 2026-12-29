@@ -1,0 +1,39 @@
+diff --git a/optimizer.py b/optimizer.py
+index 1feb443..a21edf9 100644
+--- a/optimizer.py
++++ b/optimizer.py
+@@ -20,7 +20,9 @@ def make_optimizer(model, config):
+         {"params": decayed, "weight_decay": config.weight_decay},
+         {"params": others, "weight_decay": 0.0},
+     ]
+-    return torch.optim.Adam(groups, lr=config.lr)
++    # AdamW applies the decay to the weights directly. Adam would add it to the gradient and rescale it, which
++    # turns even a small decay into large steps for weights that get little gradient from the loss.
++    return torch.optim.AdamW(groups, lr=config.lr)
+ 
+ 
+ def learning_rate(step, config):
+diff --git a/tests/test_optimizer.py b/tests/test_optimizer.py
+index 0d884a8..02eae26 100644
+--- a/tests/test_optimizer.py
++++ b/tests/test_optimizer.py
+@@ -21,6 +21,19 @@ def test_every_parameter_is_trained():
+     assert sum(len(group["params"]) for group in optimizer.param_groups) == len(list(model.parameters()))
+ 
+ 
++def test_weight_decay_does_not_depend_on_the_gradient():
++    config = Config(lr=0.1, weight_decay=0.01)
++    model = TextClassifier()
++    optimizer = make_optimizer(model, config)
++    before = {name: parameter.detach().clone() for name, parameter in model.named_parameters()}
++    for parameter in model.parameters():
++        parameter.grad = torch.zeros_like(parameter)
++    optimizer.step()
++    for name, parameter in model.named_parameters():
++        share = config.lr * config.weight_decay if parameter.ndim >= 2 else 0.0
++        torch.testing.assert_close(parameter.detach(), before[name] * (1 - share))
++
++
+ def test_learns():
+     torch.manual_seed(0)
+     history = train(TextClassifier(), *make_texts(), Config(steps=100))

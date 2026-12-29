@@ -1,0 +1,68 @@
+diff --git a/losses.py b/losses.py
+index f7c96d9..f26027d 100644
+--- a/losses.py
++++ b/losses.py
+@@ -5,10 +5,10 @@ def gaussian_loss(mean, log_variance, targets, weights):
+     """Weighted mean of the negative log likelihood, without the constant term. Returns a scalar."""
+     squared = (targets - mean) ** 2
+     losses = 0.5 * (log_variance + squared * torch.exp(-log_variance))
+-    return (weights * losses).mean() / weights.mean()
++    return (weights[:, None] * losses).sum() / weights.sum()
+ 
+ 
+ def weighted_error(mean, targets, weights):
+     """Weighted mean of the absolute error. Returns a scalar."""
+     errors = (targets - mean).abs()
+-    return (weights * errors).mean() / weights.mean()
++    return (weights[:, None] * errors).sum() / weights.sum()
+diff --git a/tests/test_losses.py b/tests/test_losses.py
+index 58d47cb..64d438f 100644
+--- a/tests/test_losses.py
++++ b/tests/test_losses.py
+@@ -17,6 +17,24 @@ def test_equal_weights_give_the_mean():
+     assert torch.isclose(loss, 0.5 * ((mean - targets) ** 2).mean())
+ 
+ 
++def test_weights_count_per_row():
++    mean, targets = torch.zeros(3, 1), torch.tensor([[1.0], [2.0], [9.0]])
++    weights = torch.tensor([3.0, 1.0, 0.0])
++    assert torch.isclose(weighted_error(mean, targets, weights), torch.tensor(1.25))
++    loss = gaussian_loss(mean, torch.zeros(3, 1), targets, weights)
++    assert torch.isclose(loss, torch.tensor(0.875))
++
++
++def test_batches_without_weight_are_skipped():
++    torch.manual_seed(0)
++    inputs, targets, _ = make_data(8)
++    model = Regressor()
++    weights = torch.tensor([1.0] + [0.0] * 7)
++    history = fit(model, inputs, targets, weights, epochs=2, batch_size=1)
++    assert len(history) == 2
++    assert all(torch.isfinite(p).all() for p in model.parameters())
++
++
+ def test_learns():
+     torch.manual_seed(0)
+     inputs, targets, _ = make_data(200)
+diff --git a/train.py b/train.py
+index 53f1cfe..b8078ab 100644
+--- a/train.py
++++ b/train.py
+@@ -5,13 +5,16 @@ from model import Regressor
+ 
+ 
+ def fit(model, inputs, targets, weights, epochs=60, batch_size=32, lr=0.01, seed=0):
+-    """Trains in place and returns the loss of every batch."""
++    """Trains in place and returns the loss of every batch that has a weight above 0."""
+     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
+     generator = torch.Generator().manual_seed(seed)
+     history = []
+     model.train()
+     for _ in range(epochs):
+         for rows in torch.randperm(len(inputs), generator=generator).split(batch_size):
++            # A batch with only zero weights has no weighted mean (0 / 0), and Adam would still move on a zero gradient.
++            if weights[rows].sum() == 0:
++                continue
+             mean, log_variance = model(inputs[rows])
+             loss = gaussian_loss(mean, log_variance, targets[rows], weights[rows])
+             optimizer.zero_grad()

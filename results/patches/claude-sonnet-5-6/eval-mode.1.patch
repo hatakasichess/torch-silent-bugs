@@ -1,0 +1,56 @@
+diff --git a/tests/test_trainer.py b/tests/test_trainer.py
+index 6abfde9..5e03fdc 100644
+--- a/tests/test_trainer.py
++++ b/tests/test_trainer.py
+@@ -1,6 +1,7 @@
+ import sys
+ from pathlib import Path
+ 
++import pytest
+ import torch
+ 
+ sys.path.insert(0, str(Path(__file__).parent.parent))
+@@ -16,6 +17,20 @@ def test_history():
+     assert [step for step, _, _ in history] == [5, 10, 15, 20]
+ 
+ 
++@pytest.mark.parametrize("freeze_encoder", [False, True])
++def test_validation_does_not_change_training(freeze_encoder):
++    states = []
++    for eval_every in (0, 100, 5):
++        torch.manual_seed(0)
++        model = Classifier()
++        config = Config(steps=120, eval_every=eval_every, freeze_encoder=freeze_encoder)
++        Trainer(model, config).fit(make_data(100, 1), make_data(50, 2))
++        states.append(model.state_dict())
++    for state in states[1:]:
++        for name, value in states[0].items():
++            assert torch.equal(state[name], value), name
++
++
+ def test_learns():
+     torch.manual_seed(0)
+     trainer = Trainer(Classifier(), Config(steps=300, eval_every=0))
+diff --git a/trainer.py b/trainer.py
+index a9d21ef..7e8118c 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -45,8 +45,10 @@ class Trainer:
+ 
+     @torch.no_grad()
+     def evaluate(self, validation, batch_size=64):
+-        """Returns (mean loss, accuracy)."""
++        """Returns (mean loss, accuracy). Every module is left in the mode it was in."""
+         inputs, labels = validation
++        # Saved per module: with a frozen encoder, parts of the model are in different modes.
++        modes = [(module, module.training) for module in self.model.modules()]
+         self.model.eval()
+         loss = right = 0.0
+         for start in range(0, len(labels), batch_size):
+@@ -54,4 +56,6 @@ class Trainer:
+             expected = labels[start : start + batch_size]
+             loss += F.cross_entropy(scores, expected, reduction="sum").item()
+             right += (scores.argmax(-1) == expected).sum().item()
++        for module, training in modes:
++            module.training = training
+         return loss / len(labels), right / len(labels)

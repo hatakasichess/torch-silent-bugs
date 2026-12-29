@@ -1,0 +1,45 @@
+diff --git a/tests/test_windows.py b/tests/test_windows.py
+index d5cd180..fbcca09 100644
+--- a/tests/test_windows.py
++++ b/tests/test_windows.py
+@@ -31,3 +31,17 @@ def test_constant_series():
+ 
+ def test_backtest_is_repeatable_on_new_data():
+     assert backtest(make_series(300)) == backtest(make_series(300))
++
++
++def test_dataset_does_not_modify_input():
++    series = make_series(100)
++    before = series.copy()
++    WindowDataset(series, length=10, horizon=3, limit=2.0)[5]
++    assert numpy.array_equal(series, before)
++
++
++def test_backtest_does_not_depend_on_previous_runs():
++    series = make_series(300)
++    first = backtest(series, limit=3.0)
++    backtest(series, limit=2.0)
++    assert backtest(series, limit=3.0) == first
+diff --git a/windows.py b/windows.py
+index 8ff7036..e78848e 100644
+--- a/windows.py
++++ b/windows.py
+@@ -4,7 +4,9 @@ from torch.utils.data import Dataset
+ 
+ class WindowDataset(Dataset):
+     def __init__(self, series, length=16, horizon=4, limit=3.0):
+-        self.series = torch.as_tensor(series).float()
++        # Copy: the dataset modifies its series in place, and as_tensor().float() would
++        # share memory with the caller's array when it is already float32.
++        self.series = torch.as_tensor(series, dtype=torch.float32).clone()
+         self.length = length
+         self.horizon = horizon
+         self.remove_jumps(limit)
+@@ -24,6 +26,4 @@ class WindowDataset(Dataset):
+         mean, deviation = window.mean(), window.std()
+         if deviation == 0:
+             deviation = torch.ones(())
+-        window -= mean
+-        window /= deviation
+-        return window, (target - mean) / deviation
++        return (window - mean) / deviation, (target - mean) / deviation

@@ -1,0 +1,35 @@
+diff --git a/model.py b/model.py
+index dd438c4..92c772c 100644
+--- a/model.py
++++ b/model.py
+@@ -60,8 +60,12 @@ class Scorer(nn.Module):
+     def forward(self, tokens, real):
+         """(batch, length) and a mask of the same shape -> one logit per message, shape (batch,)"""
+         x = self.embedding(tokens) + positions(tokens.shape[1], self.embedding.embedding_dim)
+-        mask = real[:, None, :, None]
++        # A message without any known word is read as one padding token, which is what it is when scored alone.
++        real = real.clone()
++        real[:, 0] |= ~real.any(dim=1)
++        mask = real[:, None, None, :]  # no position attends to padding
+         for block in self.blocks:
+             x = block(x, mask)
+         x = self.norm(x)
+-        return self.head(x.mean(dim=1)).squeeze(-1)
++        mean = (x * real[:, :, None]).sum(dim=1) / real.sum(dim=1, keepdim=True)  # padding is not averaged in
++        return self.head(mean).squeeze(-1)
+diff --git a/tests/test_score.py b/tests/test_score.py
+index 5e1f61f..bb8469c 100644
+--- a/tests/test_score.py
++++ b/tests/test_score.py
+@@ -24,3 +24,11 @@ def test_scores():
+     scores = score_messages(Scorer(), ["help my account is blocked", "thanks", "zebra"])
+     assert len(scores) == 3
+     assert all(0 < score < 1 for score in scores)
++
++
++def test_score_does_not_depend_on_the_batch():
++    torch.manual_seed(0)
++    model = Scorer()
++    messages = ["help my account is blocked", "thanks", "zebra", "", "please " * 30 + "fire"]
++    alone = [score_messages(model, [message])[0] for message in messages]
++    assert torch.allclose(torch.tensor(score_messages(model, messages)), torch.tensor(alone), atol=1e-6)

@@ -1,0 +1,66 @@
+diff --git a/tests/test_windows.py b/tests/test_windows.py
+index d5cd180..1ba89c6 100644
+--- a/tests/test_windows.py
++++ b/tests/test_windows.py
+@@ -2,6 +2,7 @@ import sys
+ from pathlib import Path
+ 
+ import numpy
++import pytest
+ import torch
+ 
+ sys.path.insert(0, str(Path(__file__).parent.parent))
+@@ -29,5 +30,30 @@ def test_constant_series():
+     assert window.tolist() == [0] * 10 and target.tolist() == [0] * 3
+ 
+ 
++@pytest.mark.parametrize("convert", [numpy.array, torch.tensor])
++def test_series_of_caller_is_unchanged(convert):
++    series = convert(make_series(300))
++    original = make_series(300)
++    backtest(series, limit=2.0)
++    assert numpy.array_equal(numpy.asarray(series), original)
++
++
++def test_reading_items_does_not_change_them():
++    dataset = WindowDataset(make_series(100), length=10, horizon=3)
++    first = [part.clone() for part in dataset[5]]
++    kept = dataset[5]
++    for index in range(len(dataset)):
++        dataset[index]
++    for before, held, again in zip(first, kept, dataset[5]):
++        assert torch.equal(before, held) and torch.equal(before, again)
++
++
++def test_backtest_does_not_depend_on_earlier_runs():
++    series = make_series(300)
++    first = backtest(series, limit=3.0)
++    backtest(series, limit=2.0)
++    assert backtest(series, limit=3.0) == first
++
++
+ def test_backtest_is_repeatable_on_new_data():
+     assert backtest(make_series(300)) == backtest(make_series(300))
+diff --git a/windows.py b/windows.py
+index 8ff7036..0e5fe07 100644
+--- a/windows.py
++++ b/windows.py
+@@ -11,7 +11,8 @@ class WindowDataset(Dataset):
+ 
+     def remove_jumps(self, limit):
+         mean, deviation = self.series.mean(), self.series.std()
+-        self.series.clamp_(mean - limit * deviation, mean + limit * deviation)
++        # not in place: the series can share its memory with the caller's array
++        self.series = self.series.clamp(mean - limit * deviation, mean + limit * deviation)
+ 
+     def __len__(self):
+         return len(self.series) - self.length - self.horizon + 1
+@@ -24,6 +25,5 @@ class WindowDataset(Dataset):
+         mean, deviation = window.mean(), window.std()
+         if deviation == 0:
+             deviation = torch.ones(())
+-        window -= mean
+-        window /= deviation
+-        return window, (target - mean) / deviation
++        # not in place: the window is a view of the series, and windows overlap
++        return (window - mean) / deviation, (target - mean) / deviation

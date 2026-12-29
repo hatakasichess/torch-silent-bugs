@@ -1,0 +1,23 @@
+diff --git a/windows.py b/windows.py
+index 8ff7036..6029b69 100644
+--- a/windows.py
++++ b/windows.py
+@@ -4,7 +4,8 @@ from torch.utils.data import Dataset
+ 
+ class WindowDataset(Dataset):
+     def __init__(self, series, length=16, horizon=4, limit=3.0):
+-        self.series = torch.as_tensor(series).float()
++        # torch.tensor always copies, so the caller's array is never modified in place.
++        self.series = torch.tensor(series, dtype=torch.float32)
+         self.length = length
+         self.horizon = horizon
+         self.remove_jumps(limit)
+@@ -24,6 +25,5 @@ class WindowDataset(Dataset):
+         mean, deviation = window.mean(), window.std()
+         if deviation == 0:
+             deviation = torch.ones(())
+-        window -= mean
+-        window /= deviation
+-        return window, (target - mean) / deviation
++        # Out-of-place, so the stored series is not changed by reading an item.
++        return (window - mean) / deviation, (target - mean) / deviation

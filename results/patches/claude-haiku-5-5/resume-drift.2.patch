@@ -1,0 +1,53 @@
+diff --git a/tests/test_trainer.py b/tests/test_trainer.py
+index ff19d09..749f792 100644
+--- a/tests/test_trainer.py
++++ b/tests/test_trainer.py
+@@ -22,3 +22,18 @@ def test_load_restores_weights_and_step(tmp_path):
+     assert second.step == 7
+     for a, b in zip(first.model.parameters(), second.model.parameters()):
+         assert torch.equal(a, b)
++
++
++def test_interrupted_run_matches_uninterrupted_run(tmp_path):
++    whole = new_trainer()
++    whole.train(200)
++    # An epoch is 13 batches (12 of 8 and a final one of 4), so both stops fall mid-epoch.
++    for stop in (7, 90):
++        first = new_trainer()
++        first.train(stop)
++        first.save(tmp_path / "checkpoint.pt")
++        second = new_trainer()
++        second.load(tmp_path / "checkpoint.pt")
++        second.train(200)
++        for a, b in zip(whole.model.parameters(), second.model.parameters()):
++            assert torch.equal(a, b)
+diff --git a/trainer.py b/trainer.py
+index a6b8d89..b73ce75 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -57,7 +57,16 @@ class Trainer:
+ 
+     def save(self, path):
+         torch.save(
+-            {"model": self.model.state_dict(), "optimizer": self.optimizer.state_dict(), "step": self.step}, path
++            {
++                "model": self.model.state_dict(),
++                "optimizer": self.optimizer.state_dict(),
++                "step": self.step,
++                "order": self.order,
++                "shuffle": self.shuffle.get_state(),
++                "python_rng": random.getstate(),
++                "torch_rng": torch.get_rng_state(),
++            },
++            path,
+         )
+ 
+     def load(self, path):
+@@ -65,3 +74,7 @@ class Trainer:
+         self.model.load_state_dict(checkpoint["model"])
+         self.optimizer.load_state_dict(checkpoint["optimizer"])
+         self.step = checkpoint["step"]
++        self.order = checkpoint["order"]
++        self.shuffle.set_state(checkpoint["shuffle"])
++        random.setstate(checkpoint["python_rng"])
++        torch.set_rng_state(checkpoint["torch_rng"])

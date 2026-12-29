@@ -1,0 +1,82 @@
+diff --git a/experiment.py b/experiment.py
+index fd103a7..7a2a085 100644
+--- a/experiment.py
++++ b/experiment.py
+@@ -46,11 +46,13 @@ class Result:
+ 
+ 
+ def split(table, val_fraction, seed):
+-    """Returns the row numbers for training and for validation."""
++    """Returns the row numbers for training and for validation. All rows of a machine are on the same side."""
+     generator = torch.Generator().manual_seed(seed)
+-    order = torch.randperm(len(table), generator=generator)
+-    count = round(len(table) * val_fraction)
+-    return order[count:].sort().values, order[:count].sort().values
++    machines = table.machines.unique()
++    order = torch.randperm(len(machines), generator=generator)
++    count = round(len(machines) * val_fraction)
++    in_val = torch.isin(table.machines, machines[order[:count]])
++    return (~in_val).nonzero().squeeze(-1), in_val.nonzero().squeeze(-1)
+ 
+ 
+ def fit(features, labels, config):
+@@ -66,10 +68,11 @@ def fit(features, labels, config):
+ 
+ 
+ def run(table: Table, config: Config) -> Result:
+-    preparation = Preparation(table.features, table.labels, config.keep_columns)
+-    features = preparation(table.features)
+     train_rows, val_rows = split(table, config.val_fraction, config.seed)
+-    model = fit(features[train_rows], table.labels[train_rows], config)
++    # The choice of columns uses the labels, so it must not see the validation rows either.
++    train_features, train_labels = table.features[train_rows], table.labels[train_rows]
++    preparation = Preparation(train_features, train_labels, config.keep_columns)
++    model = fit(preparation(train_features), train_labels, config)
+     result = Result(model, preparation, train_rows, val_rows, 0.0)
+     result.val_accuracy = (result.predict(table.features[val_rows]) == table.labels[val_rows]).float().mean().item()
+     return result
+diff --git a/tests/test_experiment.py b/tests/test_experiment.py
+index 1c7a1b4..06010bf 100644
+--- a/tests/test_experiment.py
++++ b/tests/test_experiment.py
+@@ -5,7 +5,7 @@ import torch
+ 
+ sys.path.insert(0, str(Path(__file__).parent.parent))
+ 
+-from data import make_table
++from data import Table, make_table
+ from experiment import Config, run
+ 
+ 
+@@ -22,6 +22,31 @@ def test_same_seed_same_result():
+     assert first.val_rows.tolist() == second.val_rows.tolist()
+ 
+ 
++def test_no_machine_is_on_both_sides():
++    table = make_table(seed=1)
++    # Recordings of a machine need not be next to each other, and machine numbers need not start at 0.
++    order = torch.randperm(len(table), generator=torch.Generator().manual_seed(0))
++    table = Table(table.features[order], table.labels[order], table.machines[order] * 7 + 100)
++    result = run(table, Config(steps=5))
++    train, val = (set(table.machines[rows].tolist()) for rows in (result.train_rows, result.val_rows))
++    assert not train & val
++    assert (len(train), len(val)) == (30, 10)
++
++
++def test_validation_rows_do_not_influence_the_model():
++    table = make_table(seed=1)
++    first = run(table, Config(steps=5))
++    features, labels = table.features.clone(), table.labels.clone()
++    features[first.val_rows] = features[first.val_rows] * -3 + 50
++    labels[first.val_rows] = 1 - labels[first.val_rows]
++    second = run(Table(features, labels, table.machines), Config(steps=5))
++    assert first.preparation.columns.tolist() == second.preparation.columns.tolist()
++    assert torch.equal(first.preparation.mean, second.preparation.mean)
++    assert torch.equal(first.preparation.std, second.preparation.std)
++    for before, after in zip(first.model.parameters(), second.model.parameters()):
++        assert torch.equal(before, after)
++
++
+ def test_learns():
+     table = make_table(seed=1)
+     result = run(table, Config())

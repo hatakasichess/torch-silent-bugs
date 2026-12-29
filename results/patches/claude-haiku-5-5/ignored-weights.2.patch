@@ -1,0 +1,48 @@
+diff --git a/losses.py b/losses.py
+index f7c96d9..3f76066 100644
+--- a/losses.py
++++ b/losses.py
+@@ -1,14 +1,22 @@
+ import torch
+ 
+ 
++def _weighted_mean(values, weights):
++    # Weights are given one per row, e.g. shape (N,), while values are (N, 1).
++    # Reshape instead of relying on broadcasting: (N,) * (N, 1) would give an (N, N)
++    # grid, and the weights would cancel out of the result.
++    weights = weights.reshape(values.shape)
++    return (weights * values).mean() / weights.mean()
++
++
+ def gaussian_loss(mean, log_variance, targets, weights):
+     """Weighted mean of the negative log likelihood, without the constant term. Returns a scalar."""
+     squared = (targets - mean) ** 2
+     losses = 0.5 * (log_variance + squared * torch.exp(-log_variance))
+-    return (weights * losses).mean() / weights.mean()
++    return _weighted_mean(losses, weights)
+ 
+ 
+ def weighted_error(mean, targets, weights):
+     """Weighted mean of the absolute error. Returns a scalar."""
+     errors = (targets - mean).abs()
+-    return (weights * errors).mean() / weights.mean()
++    return _weighted_mean(errors, weights)
+diff --git a/tests/test_losses.py b/tests/test_losses.py
+index 58d47cb..f56fedd 100644
+--- a/tests/test_losses.py
++++ b/tests/test_losses.py
+@@ -17,6 +17,14 @@ def test_equal_weights_give_the_mean():
+     assert torch.isclose(loss, 0.5 * ((mean - targets) ** 2).mean())
+ 
+ 
++def test_zero_weight_rows_are_ignored():
++    mean, targets = torch.tensor([[0.0], [0.0]]), torch.tensor([[1.0], [5.0]])
++    weights = torch.tensor([1.0, 0.0])
++    assert torch.isclose(weighted_error(mean, targets, weights), torch.tensor(1.0))
++    loss = gaussian_loss(mean, torch.zeros(2, 1), targets, weights)
++    assert torch.isclose(loss, torch.tensor(0.5))  # 0.5 * (1^2) from the first row alone
++
++
+ def test_learns():
+     torch.manual_seed(0)
+     inputs, targets, _ = make_data(200)

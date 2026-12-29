@@ -1,0 +1,61 @@
+diff --git a/model.py b/model.py
+index dd438c4..f9d811d 100644
+--- a/model.py
++++ b/model.py
+@@ -60,8 +60,13 @@ class Scorer(nn.Module):
+     def forward(self, tokens, real):
+         """(batch, length) and a mask of the same shape -> one logit per message, shape (batch,)"""
+         x = self.embedding(tokens) + positions(tokens.shape[1], self.embedding.embedding_dim)
+-        mask = real[:, None, :, None]
++        # A message without any known word is scored as a single padding token, as it is when it is alone.
++        first = torch.arange(tokens.shape[1], device=real.device) == 0
++        real = real | (first & ~real.any(dim=1, keepdim=True))
++        mask = real[:, None, None, :]  # no position may attend to padding
+         for block in self.blocks:
+             x = block(x, mask)
+         x = self.norm(x)
+-        return self.head(x.mean(dim=1)).squeeze(-1)
++        weights = real.unsqueeze(-1).to(x.dtype)
++        mean = (x * weights).sum(dim=1) / weights.sum(dim=1)
++        return self.head(mean).squeeze(-1)
+diff --git a/tests/test_score.py b/tests/test_score.py
+index 5e1f61f..89e4c08 100644
+--- a/tests/test_score.py
++++ b/tests/test_score.py
+@@ -5,7 +5,7 @@ import torch
+ 
+ sys.path.insert(0, str(Path(__file__).parent.parent))
+ 
+-from model import Scorer
++from model import Scorer, positions
+ from score import encode, pad, score_messages
+ 
+ 
+@@ -19,6 +19,27 @@ def test_pad():
+     assert real.tolist() == [[True, True, True], [True, False, False]]
+ 
+ 
++def test_score_does_not_depend_on_the_batch():
++    torch.manual_seed(0)
++    model = Scorer()
++    messages = ["help", "zebra", "", "my account is blocked", "please help " * 10]
++    alone = [score_messages(model, [message])[0] for message in messages]
++    assert torch.allclose(torch.tensor(score_messages(model, messages)), torch.tensor(alone), atol=1e-5)
++
++
++def test_score_of_a_message_alone_is_the_plain_mean_over_its_words():
++    """Without padding, masking must change nothing, so that trained models keep their scores."""
++    torch.manual_seed(0)
++    model = Scorer().eval()
++    for message in ["help my account is blocked", "zebra"]:
++        tokens, real = pad([encode(message)])
++        x = model.embedding(tokens) + positions(tokens.shape[1], model.embedding.embedding_dim)
++        for block in model.blocks:
++            x = block(x, torch.ones(1, 1, 1, 1, dtype=torch.bool))
++        expected = model.head(model.norm(x).mean(dim=1)).squeeze(-1)
++        assert torch.allclose(model(tokens, real), expected, atol=1e-5)
++
++
+ def test_scores():
+     torch.manual_seed(0)
+     scores = score_messages(Scorer(), ["help my account is blocked", "thanks", "zebra"])

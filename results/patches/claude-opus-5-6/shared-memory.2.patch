@@ -1,0 +1,55 @@
+diff --git a/tests/test_windows.py b/tests/test_windows.py
+index d5cd180..a36239f 100644
+--- a/tests/test_windows.py
++++ b/tests/test_windows.py
+@@ -31,3 +31,27 @@ def test_constant_series():
+ 
+ def test_backtest_is_repeatable_on_new_data():
+     assert backtest(make_series(300)) == backtest(make_series(300))
++
++
++def test_backtest_does_not_depend_on_earlier_runs():
++    series = make_series(300)
++    original = series.copy()
++    first = backtest(series, limit=3.0)
++    backtest(series, limit=2.0)
++    assert backtest(series, limit=3.0) == first
++    assert numpy.array_equal(series, original)
++
++
++def test_reading_items_does_not_change_other_items():
++    series = make_series(100)
++    limit = 2.0
++    dataset = WindowDataset(torch.from_numpy(series), length=10, horizon=3, limit=limit)
++    values = torch.from_numpy(series.copy())
++    mean, deviation = values.mean(), values.std()
++    values = values.clamp(mean - limit * deviation, mean + limit * deviation)
++    for _ in range(2):
++        for index in range(len(dataset)):
++            window, target = dataset[index]
++            past, future = values[index : index + 10], values[index + 10 : index + 13]
++            assert torch.allclose(window, (past - past.mean()) / past.std())
++            assert torch.allclose(target, (future - past.mean()) / past.std())
+diff --git a/windows.py b/windows.py
+index 8ff7036..926db43 100644
+--- a/windows.py
++++ b/windows.py
+@@ -11,7 +11,8 @@ class WindowDataset(Dataset):
+ 
+     def remove_jumps(self, limit):
+         mean, deviation = self.series.mean(), self.series.std()
+-        self.series.clamp_(mean - limit * deviation, mean + limit * deviation)
++        # Not in place: self.series can share its memory with the array of the caller.
++        self.series = self.series.clamp(mean - limit * deviation, mean + limit * deviation)
+ 
+     def __len__(self):
+         return len(self.series) - self.length - self.horizon + 1
+@@ -24,6 +25,5 @@ class WindowDataset(Dataset):
+         mean, deviation = window.mean(), window.std()
+         if deviation == 0:
+             deviation = torch.ones(())
+-        window -= mean
+-        window /= deviation
+-        return window, (target - mean) / deviation
++        # Not in place: window is a view of the series, which other windows also read.
++        return (window - mean) / deviation, (target - mean) / deviation

@@ -1,0 +1,16 @@
+diff --git a/optimizer.py b/optimizer.py
+index 1feb443..bb3fc77 100644
+--- a/optimizer.py
++++ b/optimizer.py
+@@ -20,7 +20,10 @@ def make_optimizer(model, config):
+         {"params": decayed, "weight_decay": config.weight_decay},
+         {"params": others, "weight_decay": 0.0},
+     ]
+-    return torch.optim.Adam(groups, lr=config.lr)
++    # AdamW decays the weights directly (decoupled from the gradient), as the README describes.
++    # Adam's `weight_decay` adds the decay to the gradient instead, and Adam's normalisation then
++    # erases the decay for words whose loss gradient is small.
++    return torch.optim.AdamW(groups, lr=config.lr)
+ 
+ 
+ def learning_rate(step, config):

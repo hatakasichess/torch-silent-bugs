@@ -1,0 +1,41 @@
+diff --git a/model.py b/model.py
+index dd438c4..69d1fab 100644
+--- a/model.py
++++ b/model.py
+@@ -60,8 +60,14 @@ class Scorer(nn.Module):
+     def forward(self, tokens, real):
+         """(batch, length) and a mask of the same shape -> one logit per message, shape (batch,)"""
+         x = self.embedding(tokens) + positions(tokens.shape[1], self.embedding.embedding_dim)
+-        mask = real[:, None, :, None]
++        # Position 0 always counts, so a message without known words is handled as it is alone (length 1).
++        counted = real.clone()
++        counted[:, 0] = True
++        # Padding is never attended to, and never pooled, so the score does not depend on the rest of the batch.
++        mask = counted[:, None, None, :]
+         for block in self.blocks:
+             x = block(x, mask)
+         x = self.norm(x)
+-        return self.head(x.mean(dim=1)).squeeze(-1)
++        weight = counted.unsqueeze(-1).to(x.dtype)
++        pooled = (x * weight).sum(dim=1) / weight.sum(dim=1)
++        return self.head(pooled).squeeze(-1)
+diff --git a/tests/test_score.py b/tests/test_score.py
+index 5e1f61f..e571a07 100644
+--- a/tests/test_score.py
++++ b/tests/test_score.py
+@@ -19,6 +19,15 @@ def test_pad():
+     assert real.tolist() == [[True, True, True], [True, False, False]]
+ 
+ 
++def test_score_does_not_depend_on_batch():
++    torch.manual_seed(0)
++    model = Scorer()
++    messages = ["help my account is blocked", "thanks", "zebra", "please help immediately the box is broken down today"]
++    alone = [score_messages(model, [message])[0] for message in messages]
++    together = score_messages(model, messages)
++    assert all(abs(a - b) < 1e-5 for a, b in zip(alone, together))
++
++
+ def test_scores():
+     torch.manual_seed(0)
+     scores = score_messages(Scorer(), ["help my account is blocked", "thanks", "zebra"])

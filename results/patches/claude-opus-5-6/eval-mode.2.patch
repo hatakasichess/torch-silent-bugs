@@ -1,0 +1,90 @@
+diff --git a/tests/test_trainer.py b/tests/test_trainer.py
+index 6abfde9..1f8523c 100644
+--- a/tests/test_trainer.py
++++ b/tests/test_trainer.py
+@@ -1,6 +1,7 @@
+ import sys
+ from pathlib import Path
+ 
++import pytest
+ import torch
+ 
+ sys.path.insert(0, str(Path(__file__).parent.parent))
+@@ -29,3 +30,30 @@ def test_frozen_encoder_keeps_its_weights():
+     before = model.encoder[0].weight.clone()
+     Trainer(model, Config(steps=10, freeze_encoder=True)).fit(make_data(100, 1), make_data(50, 2))
+     assert torch.equal(model.encoder[0].weight, before)
++
++
++@pytest.mark.parametrize("freeze_encoder", [False, True])
++def test_validation_does_not_change_training(freeze_encoder):
++    def train(eval_every):
++        torch.manual_seed(0)
++        model = Classifier()
++        before = {name: value.clone() for name, value in model.encoder.state_dict().items()}
++        config = Config(steps=30, eval_every=eval_every, freeze_encoder=freeze_encoder)
++        Trainer(model, config).fit(make_data(100, 1), make_data(50, 2))
++        if freeze_encoder:
++            assert all(torch.equal(value, before[name]) for name, value in model.encoder.state_dict().items())
++        assert not any(module.training for module in model.modules())
++        return model.state_dict()
++
++    expected = train(0)
++    for eval_every in (1, 7, 30):
++        actual = train(eval_every)
++        assert all(torch.equal(actual[name], value) for name, value in expected.items())
++
++
++def test_evaluate_restores_the_mode_of_each_module():
++    model = Classifier()
++    model.encoder.eval()
++    before = [module.training for module in model.modules()]
++    Trainer(model, Config()).evaluate(make_data(50, 2))
++    assert [module.training for module in model.modules()] == before
+diff --git a/trainer.py b/trainer.py
+index a9d21ef..61b504d 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -26,7 +26,8 @@ class Trainer:
+         self.optimizer = torch.optim.SGD(trained, lr=config.lr, momentum=config.momentum)
+ 
+     def fit(self, training, validation):
+-        """`training` and `validation` are pairs (inputs, labels). The model is trained in place."""
++        """`training` and `validation` are pairs (inputs, labels). The model is trained in place
++        and left in evaluation mode, ready for use."""
+         inputs, labels = training
+         config, history = self.config, []
+         generator = torch.Generator().manual_seed(config.seed)
+@@ -41,17 +42,24 @@ class Trainer:
+             self.optimizer.step()
+             if config.eval_every and step % config.eval_every == 0:
+                 history.append((step, *self.evaluate(validation)))
++        self.model.eval()
+         return history
+ 
+     @torch.no_grad()
+     def evaluate(self, validation, batch_size=64):
+-        """Returns (mean loss, accuracy)."""
++        """Returns (mean loss, accuracy). Leaves the model as it was, including the mode of each module."""
+         inputs, labels = validation
++        # Per module, because a frozen encoder is in evaluation mode while the head is in training mode.
++        modes = [(module, module.training) for module in self.model.modules()]
+         self.model.eval()
+-        loss = right = 0.0
+-        for start in range(0, len(labels), batch_size):
+-            scores = self.model(inputs[start : start + batch_size])
+-            expected = labels[start : start + batch_size]
+-            loss += F.cross_entropy(scores, expected, reduction="sum").item()
+-            right += (scores.argmax(-1) == expected).sum().item()
+-        return loss / len(labels), right / len(labels)
++        try:
++            loss = right = 0.0
++            for start in range(0, len(labels), batch_size):
++                scores = self.model(inputs[start : start + batch_size])
++                expected = labels[start : start + batch_size]
++                loss += F.cross_entropy(scores, expected, reduction="sum").item()
++                right += (scores.argmax(-1) == expected).sum().item()
++            return loss / len(labels), right / len(labels)
++        finally:
++            for module, training in modes:
++                module.training = training

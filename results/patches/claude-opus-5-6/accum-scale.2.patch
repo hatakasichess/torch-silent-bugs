@@ -1,0 +1,81 @@
+diff --git a/tests/test_train.py b/tests/test_train.py
+index d4e93c4..b35fd87 100644
+--- a/tests/test_train.py
++++ b/tests/test_train.py
+@@ -1,6 +1,7 @@
+ import sys
+ from pathlib import Path
+ 
++import pytest
+ import torch
+ 
+ sys.path.insert(0, str(Path(__file__).parent.parent))
+@@ -22,6 +23,22 @@ def test_loss_goes_down():
+     assert sum(history[-5:]) < 0.8 * sum(history[:5])
+ 
+ 
++@pytest.mark.parametrize("count", [128, 109, 100])  # full groups; a short last batch; a short last group
++@pytest.mark.parametrize("clip", [5.0, 0.1])
++def test_accumulation_trains_the_same_model(count, clip):
++    results = []
++    for batch_size, accumulate in [(32, 1), (8, 4)]:
++        torch.manual_seed(0)
++        model = Tagger().double()  # double precision, so that rounding does not hide a real difference
++        config = TrainConfig(batch_size=batch_size, accumulate=accumulate, epochs=3, clip=clip)
++        history = train(model, make_sentences(count, seed=1), config)
++        results.append((history, model.state_dict()))
++    (history, weights), (accumulated_history, accumulated_weights) = results
++    assert accumulated_history == pytest.approx(history, rel=1e-9)
++    for name, weight in weights.items():
++        torch.testing.assert_close(accumulated_weights[name], weight, rtol=1e-9, atol=1e-9)
++
++
+ def test_number_of_updates():
+     torch.manual_seed(0)
+     history = train(Tagger(), make_sentences(40, seed=1), TrainConfig(batch_size=4, accumulate=3))
+diff --git a/train.py b/train.py
+index de3f72b..b3c81fc 100644
+--- a/train.py
++++ b/train.py
+@@ -20,8 +20,9 @@ class TrainConfig:
+ 
+ 
+ def loss_of(model, words, tags):
++    """The sum of the loss over all real words (not padding)."""
+     scores = model(words)
+-    return F.cross_entropy(scores.flatten(0, 1), tags.flatten(), ignore_index=PAD_TAG)
++    return F.cross_entropy(scores.flatten(0, 1), tags.flatten(), ignore_index=PAD_TAG, reduction="sum")
+ 
+ 
+ def train(model, sentences, config):
+@@ -33,17 +34,19 @@ def train(model, sentences, config):
+     model.train()
+     for _ in range(config.epochs):
+         epoch = batches(sentences, config.batch_size, generator)
+-        running = 0.0
+-        for number, (words, tags) in enumerate(epoch, start=1):
+-            loss = loss_of(model, words, tags) / config.accumulate
+-            loss.backward()
+-            running += loss.item()
+-            if number % config.accumulate == 0 or number == len(epoch):
+-                torch.nn.utils.clip_grad_norm_(model.parameters(), config.clip)
+-                optimizer.step()
+-                optimizer.zero_grad()
+-                history.append(running)
+-                running = 0.0
++        for start in range(0, len(epoch), config.accumulate):
++            group = epoch[start : start + config.accumulate]
++            # Batches differ in their number of words, so divide by the words of the whole update.
++            total_words = sum((tags != PAD_TAG).sum() for _, tags in group)
++            running = 0.0
++            for words, tags in group:
++                loss = loss_of(model, words, tags) / total_words
++                loss.backward()
++                running += loss.item()
++            torch.nn.utils.clip_grad_norm_(model.parameters(), config.clip)
++            optimizer.step()
++            optimizer.zero_grad()
++            history.append(running)
+     return history
+ 
+ 

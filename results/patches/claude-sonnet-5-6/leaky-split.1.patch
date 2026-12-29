@@ -1,0 +1,72 @@
+diff --git a/experiment.py b/experiment.py
+index fd103a7..53820a2 100644
+--- a/experiment.py
++++ b/experiment.py
+@@ -46,11 +46,15 @@ class Result:
+ 
+ 
+ def split(table, val_fraction, seed):
+-    """Returns the row numbers for training and for validation."""
++    """Returns the row numbers for training and for validation. All rows of a machine are on the same side."""
+     generator = torch.Generator().manual_seed(seed)
+-    order = torch.randperm(len(table), generator=generator)
+-    count = round(len(table) * val_fraction)
+-    return order[count:].sort().values, order[:count].sort().values
++    machines = table.machines.unique()
++    count = round(len(machines) * val_fraction)
++    if not 0 < count < len(machines):
++        raise ValueError(f"val_fraction {val_fraction} leaves no machine for training or for validation")
++    chosen = machines[torch.randperm(len(machines), generator=generator)[:count]]
++    in_val = torch.isin(table.machines, chosen)
++    return (~in_val).nonzero().squeeze(1), in_val.nonzero().squeeze(1)
+ 
+ 
+ def fit(features, labels, config):
+@@ -66,10 +70,10 @@ def fit(features, labels, config):
+ 
+ 
+ def run(table: Table, config: Config) -> Result:
+-    preparation = Preparation(table.features, table.labels, config.keep_columns)
+-    features = preparation(table.features)
+     train_rows, val_rows = split(table, config.val_fraction, config.seed)
+-    model = fit(features[train_rows], table.labels[train_rows], config)
++    # Nothing that is learned from data may see the validation machines, the preparation included.
++    preparation = Preparation(table.features[train_rows], table.labels[train_rows], config.keep_columns)
++    model = fit(preparation(table.features[train_rows]), table.labels[train_rows], config)
+     result = Result(model, preparation, train_rows, val_rows, 0.0)
+     result.val_accuracy = (result.predict(table.features[val_rows]) == table.labels[val_rows]).float().mean().item()
+     return result
+diff --git a/tests/test_experiment.py b/tests/test_experiment.py
+index 1c7a1b4..dcc55b4 100644
+--- a/tests/test_experiment.py
++++ b/tests/test_experiment.py
+@@ -15,6 +15,29 @@ def test_every_row_is_used_once():
+     assert torch.cat([result.train_rows, result.val_rows]).sort().values.tolist() == list(range(len(table)))
+ 
+ 
++def test_no_machine_on_both_sides():
++    table = make_table(seed=1)
++    result = run(table, Config(steps=5))
++    train = set(table.machines[result.train_rows].tolist())
++    val = set(table.machines[result.val_rows].tolist())
++    assert not train & val
++    assert len(val) == 10
++
++
++def test_validation_rows_do_not_change_the_model():
++    table = make_table(seed=1)
++    first = run(table, Config(steps=5))
++    rows = first.val_rows
++    table.features[rows] = torch.randn_like(table.features[rows]) * 1000
++    table.labels[rows] = 1 - table.labels[rows]
++    second = run(table, Config(steps=5))
++    assert torch.equal(first.preparation.columns, second.preparation.columns)
++    assert torch.equal(first.preparation.mean, second.preparation.mean)
++    assert torch.equal(first.preparation.std, second.preparation.std)
++    for before, after in zip(first.model.parameters(), second.model.parameters()):
++        assert torch.equal(before, after)
++
++
+ def test_same_seed_same_result():
+     table = make_table(seed=1)
+     first, second = run(table, Config(steps=5)), run(table, Config(steps=5))

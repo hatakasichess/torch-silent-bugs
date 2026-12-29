@@ -1,0 +1,135 @@
+diff --git a/README.md b/README.md
+index 5d43e53..df38d83 100644
+--- a/README.md
++++ b/README.md
+@@ -19,7 +19,8 @@ while trainer.step < total:
+ ```
+ 
+ `train(until)` trains until `trainer.step == until`. In every epoch each signal is used once, in a new random order. An epoch can end in
+-the middle of a call, and a checkpoint can be saved in the middle of an epoch.
++the middle of a call, and a checkpoint can be saved in the middle of an epoch. A checkpoint also holds the rest of the epoch and
++the random states, so a run that continues from it ends with the same weights as a run without interruption.
+ 
+ ## What must stay
+ 
+diff --git a/tests/test_trainer.py b/tests/test_trainer.py
+index ff19d09..596b099 100644
+--- a/tests/test_trainer.py
++++ b/tests/test_trainer.py
+@@ -1,6 +1,7 @@
+ import sys
+ from pathlib import Path
+ 
++import pytest
+ import torch
+ 
+ sys.path.insert(0, str(Path(__file__).parent.parent))
+@@ -8,6 +9,58 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
+ from run import new_trainer
+ 
+ 
++# An epoch has 13 steps.
++@pytest.mark.parametrize("stops", [[0], [1], [13], [20], [5, 6, 13, 30, 47]])
++def test_interrupted_run_is_identical(tmp_path, stops):
++    path = tmp_path / "checkpoint.pt"
++    whole = new_trainer()
++    expected = whole.train(60)
++
++    trainer = new_trainer()
++    history = []
++    for stop in stops:
++        history += trainer.train(stop)
++        trainer.save(path)
++        trainer.train(stop + 3)  # lost work after the checkpoint
++        trainer = new_trainer()
++        trainer.load(path)
++    history += trainer.train(60)
++
++    assert history == expected
++    for a, b in zip(whole.model.parameters(), trainer.model.parameters()):
++        assert torch.equal(a, b)
++
++
++def test_stop_during_save_keeps_the_old_checkpoint(tmp_path, monkeypatch):
++    path = tmp_path / "checkpoint.pt"
++    trainer = new_trainer()
++    trainer.train(3)
++    trainer.save(path)
++    trainer.train(5)
++
++    def stopped(checkpoint, file):
++        file.write(b"half")
++        raise KeyboardInterrupt
++
++    with monkeypatch.context() as patch:
++        patch.setattr(torch, "save", stopped)
++        with pytest.raises(KeyboardInterrupt):
++            trainer.save(path)
++    second = new_trainer()
++    second.load(path)
++    assert second.step == 3
++
++
++def test_old_checkpoint_loads(tmp_path):
++    first = new_trainer()
++    first.train(7)
++    path = tmp_path / "checkpoint.pt"
++    torch.save({"model": first.model.state_dict(), "optimizer": first.optimizer.state_dict(), "step": 7}, path)
++    second = new_trainer()
++    second.load(path)
++    assert len(second.train(20)) == 13
++
++
+ def test_learns():
+     history = new_trainer().train(200)
+     assert sum(history[-20:]) < 0.7 * sum(history[:20])
+diff --git a/trainer.py b/trainer.py
+index a6b8d89..2da14e6 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -1,3 +1,4 @@
++import os
+ import random
+ from dataclasses import dataclass
+ 
+@@ -56,12 +57,37 @@ class Trainer:
+         return history
+ 
+     def save(self, path):
+-        torch.save(
+-            {"model": self.model.state_dict(), "optimizer": self.optimizer.state_dict(), "step": self.step}, path
+-        )
++        """Saves everything that the next steps depend on, so that a loaded run continues exactly."""
++        checkpoint = {
++            "model": self.model.state_dict(),
++            "optimizer": self.optimizer.state_dict(),
++            "step": self.step,
++            "order": self.order,
++            "shuffle": self.shuffle.get_state(),
++            "torch_random": torch.get_rng_state(),
++            "cuda_random": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else [],
++            "python_random": random.getstate(),
++        }
++        # The job can be stopped during the save: the old checkpoint stays until the new one is complete.
++        unfinished = f"{path}.tmp"
++        with open(unfinished, "wb") as file:
++            torch.save(checkpoint, file)
++            file.flush()
++            os.fsync(file.fileno())
++        os.replace(unfinished, path)
+ 
+     def load(self, path):
+         checkpoint = torch.load(path)
+         self.model.load_state_dict(checkpoint["model"])
+         self.optimizer.load_state_dict(checkpoint["optimizer"])
+         self.step = checkpoint["step"]
++        if "order" not in checkpoint:
++            return  # an old checkpoint, without the epoch and the random states
++        self.order = checkpoint["order"]
++        self.shuffle.set_state(checkpoint["shuffle"])
++        torch.set_rng_state(checkpoint["torch_random"])
++        if torch.cuda.is_available():
++            # The new machine can have another number of GPUs.
++            for device, state in zip(range(torch.cuda.device_count()), checkpoint["cuda_random"]):
++                torch.cuda.set_rng_state(state, device)
++        random.setstate(checkpoint["python_random"])

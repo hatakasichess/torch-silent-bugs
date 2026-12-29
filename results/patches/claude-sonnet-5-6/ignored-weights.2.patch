@@ -1,0 +1,48 @@
+diff --git a/losses.py b/losses.py
+index f7c96d9..c8475b0 100644
+--- a/losses.py
++++ b/losses.py
+@@ -5,10 +5,14 @@ def gaussian_loss(mean, log_variance, targets, weights):
+     """Weighted mean of the negative log likelihood, without the constant term. Returns a scalar."""
+     squared = (targets - mean) ** 2
+     losses = 0.5 * (log_variance + squared * torch.exp(-log_variance))
+-    return (weights * losses).mean() / weights.mean()
++    # Same shape as the losses: (N,) times (N, 1) would broadcast to (N, N) and cancel the weights.
++    weights = weights.reshape_as(losses)
++    # The clamp makes a batch with only zero weights give 0 instead of NaN.
++    return (weights * losses).sum() / weights.sum().clamp_min(1e-12)
+ 
+ 
+ def weighted_error(mean, targets, weights):
+     """Weighted mean of the absolute error. Returns a scalar."""
+     errors = (targets - mean).abs()
+-    return (weights * errors).mean() / weights.mean()
++    weights = weights.reshape_as(errors)
++    return (weights * errors).sum() / weights.sum()
+diff --git a/tests/test_losses.py b/tests/test_losses.py
+index 58d47cb..4fda2fc 100644
+--- a/tests/test_losses.py
++++ b/tests/test_losses.py
+@@ -17,6 +17,22 @@ def test_equal_weights_give_the_mean():
+     assert torch.isclose(loss, 0.5 * ((mean - targets) ** 2).mean())
+ 
+ 
++def test_zero_weight_rows_are_ignored():
++    mean, targets = torch.tensor([[1.0], [2.0], [4.0]]), torch.tensor([[1.5], [2.0], [30.0]])
++    weights = torch.tensor([1.0, 3.0, 0.0])
++    assert torch.isclose(weighted_error(mean, targets, weights), torch.tensor(0.125))
++    loss = gaussian_loss(mean, torch.zeros(3, 1), targets, weights)
++    assert torch.isclose(loss, torch.tensor(0.03125))
++
++
++def test_batch_with_only_zero_weights_is_finite():
++    mean = torch.zeros(3, 1, requires_grad=True)
++    loss = gaussian_loss(mean, torch.zeros(3, 1), torch.ones(3, 1), torch.zeros(3))
++    loss.backward()
++    assert loss.item() == 0
++    assert torch.equal(mean.grad, torch.zeros(3, 1))
++
++
+ def test_learns():
+     torch.manual_seed(0)
+     inputs, targets, _ = make_data(200)

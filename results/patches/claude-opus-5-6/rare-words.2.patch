@@ -1,0 +1,47 @@
+diff --git a/optimizer.py b/optimizer.py
+index 1feb443..9478aaa 100644
+--- a/optimizer.py
++++ b/optimizer.py
+@@ -20,7 +20,9 @@ def make_optimizer(model, config):
+         {"params": decayed, "weight_decay": config.weight_decay},
+         {"params": others, "weight_decay": 0.0},
+     ]
+-    return torch.optim.Adam(groups, lr=config.lr)
++    # Not Adam: it adds the decay to the gradient and then normalises it, so weights with little or no gradient
++    # (rare words) shrink by about `lr` per update, however small `weight_decay` is.
++    return torch.optim.AdamW(groups, lr=config.lr)
+ 
+ 
+ def learning_rate(step, config):
+diff --git a/tests/test_optimizer.py b/tests/test_optimizer.py
+index 0d884a8..a88af6c 100644
+--- a/tests/test_optimizer.py
++++ b/tests/test_optimizer.py
+@@ -21,6 +21,27 @@ def test_every_parameter_is_trained():
+     assert sum(len(group["params"]) for group in optimizer.param_groups) == len(list(model.parameters()))
+ 
+ 
++def test_unused_words_only_lose_the_decay_share():
++    torch.manual_seed(0)
++    config = Config(weight_decay=0.1, steps=50)
++    model = TextClassifier()
++    before = model.words.weight.detach().clone()
++    texts, topics = make_texts(vocabulary=100)  # words 100 to 199 never appear
++    train(model, texts, topics, config)
++    share = 1.0
++    for step in range(config.steps):
++        share *= 1 - learning_rate(step, config) * config.weight_decay
++    torch.testing.assert_close(model.words.weight.detach()[100:], before[100:] * share)
++
++
++def test_biases_and_normalisation_have_no_decay():
++    model = TextClassifier()
++    optimizer = make_optimizer(model, Config(weight_decay=0.1))
++    decayed = {id(p) for group in optimizer.param_groups if group["weight_decay"] for p in group["params"]}
++    names = {name for name, parameter in model.named_parameters() if id(parameter) in decayed}
++    assert names == {"words.weight", "hidden.weight", "output.weight"}
++
++
+ def test_learns():
+     torch.manual_seed(0)
+     history = train(TextClassifier(), *make_texts(), Config(steps=100))

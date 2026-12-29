@@ -1,0 +1,36 @@
+diff --git a/model.py b/model.py
+index dd438c4..f90bd62 100644
+--- a/model.py
++++ b/model.py
+@@ -18,7 +18,7 @@ class Attention(nn.Module):
+         return x.view(batch, length, self.heads, width // self.heads).transpose(1, 2)
+ 
+     def forward(self, x, mask):
+-        """`mask` can be broadcast to (batch, heads, length, length). Attention is allowed where it is true."""
++        """`mask` can be broadcast to (batch, heads, length, length). Attention to a key is allowed where it is true."""
+         query, key, value = self.split(self.query(x)), self.split(self.key(x)), self.split(self.value(x))
+         scores = query @ key.transpose(-2, -1) / math.sqrt(key.shape[-1])
+         weights = scores.masked_fill(~mask, -1e9).softmax(dim=-1)
+@@ -58,10 +58,19 @@ class Scorer(nn.Module):
+         self.head = nn.Linear(width, 1)
+ 
+     def forward(self, tokens, real):
+-        """(batch, length) and a mask of the same shape -> one logit per message, shape (batch,)"""
++        """(batch, length) and a mask of the same shape -> one logit per message, shape (batch,)
++
++        Padding is ignored both as attention keys and when pooling, so a message's logit does not
++        depend on how much padding the batch adds. A message with no real tokens uses position 0
++        (the padding token there), which is the same as when it is scored alone.
++        """
++        real = real.clone()
++        real[:, 0] |= ~real.any(dim=1)
+         x = self.embedding(tokens) + positions(tokens.shape[1], self.embedding.embedding_dim)
+-        mask = real[:, None, :, None]
++        mask = real[:, None, None, :]
+         for block in self.blocks:
+             x = block(x, mask)
+         x = self.norm(x)
+-        return self.head(x.mean(dim=1)).squeeze(-1)
++        weights = real.unsqueeze(-1).to(x.dtype)
++        pooled = (x * weights).sum(dim=1) / weights.sum(dim=1)
++        return self.head(pooled).squeeze(-1)
