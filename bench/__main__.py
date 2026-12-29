@@ -2,22 +2,22 @@
 
 import argparse
 import sys
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from .calibrate import calibrate
 from .grade import SEED, grade
 from .sandbox import HarnessError, ensure_image
 from .task import load_task, task_names
-from .verify import print_table, start
+from .verify import grade_all, print_table
 
 
 def verify(options) -> int:
     tasks = [load_task(name) for name in options.tasks or task_names()]
-    with ThreadPoolExecutor(options.jobs) as pool:
-        rows = start(tasks, [options.seed], pool)
-        unexpected = print_table(rows)
-    print(f"\n{len(rows)} verdicts, {unexpected} not as expected (seed {options.seed})")
+    count = unexpected = 0
+    for rows in grade_all(tasks, [options.seed], options.jobs):
+        count += len(rows)
+        unexpected += print_table(rows)
+    print(f"\n{count} verdicts, {unexpected} not as expected (seed {options.seed})")
     return int(unexpected > 0)
 
 

@@ -1,5 +1,6 @@
 """Compares with a reference that never sees padding: every message goes through the network alone."""
 
+import functools
 import math
 
 import cases
@@ -42,6 +43,7 @@ def reference_weights(seed):
     return {name: value.double() for name, value in cases.start_weights(seed).items()}
 
 
+@functools.cache
 def reference_logits(seed):
     weights = reference_weights(seed)
     return torch.stack([forward_alone(weights, ids) for ids in cases.messages(seed)])

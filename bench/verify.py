@@ -1,19 +1,20 @@
 """Grades every solution of a task and compares the verdicts with the expected ones."""
 
 import tempfile
-from concurrent.futures import Future, ThreadPoolExecutor
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-from .grade import Verdict, grade
+from .grade import Observations, Verdict, judge, watch
 from .task import Solution, Task, build
 
 
-def grade_solution(task: Task, solution: Solution, seed: int) -> Verdict:
+def watch_solution(task: Task, solution: Solution, seed: int) -> Observations:
     with tempfile.TemporaryDirectory(prefix="torch-silent-bugs-") as temporary:
         workspace = Path(temporary, "workspace")
         build(task, solution, workspace)
-        return grade(task, workspace, seed)
+        return watch(task, workspace, seed)
 
 
 def problem(solution: Solution, verdict: Verdict) -> str:
@@ -31,32 +32,30 @@ class Row:
     task: Task
     solution: Solution
     seed: int
-    verdict: Future
+    verdict: Verdict
 
 
-def start(tasks: list[Task], seeds: list[int], pool: ThreadPoolExecutor) -> list[Row]:
-    return [
-        Row(task, solution, seed, pool.submit(grade_solution, task, solution, seed))
-        for task in tasks
-        for solution in task.solutions
-        for seed in seeds
-    ]
+def grade_all(tasks: list[Task], seeds: list[int], jobs: int) -> Iterator[list[Row]]:
+    """Yields the rows of one task after the other."""
+    with ThreadPoolExecutor(jobs) as pool:
+        started = [
+            [(solution, seed, pool.submit(watch_solution, task, solution, seed)) for solution in task.solutions for seed in seeds]
+            for task in tasks
+        ]
+        for task, watched in zip(tasks, started):
+            verdicts = judge(task, [future.result() for _, _, future in watched])
+            yield [Row(task, solution, seed, v) for (solution, seed, _), v in zip(watched, verdicts)]
 
 
 def print_table(rows: list[Row]) -> int:
-    """Waits for the rows, prints them and returns the number of unexpected ones."""
-    unexpected, current = 0, None
+    """Prints the rows of one task and returns the number of unexpected ones."""
+    print(f"\n### {rows[0].task.name}: {rows[0].task.title}\n")
+    print("| Solution | Verdict | Failed checks | As expected |\n|---|---|---|---|")
+    unexpected = 0
     for row in rows:
-        if row.task is not current:
-            current = row.task
-            print(f"\n### {row.task.name}: {row.task.title}\n")
-            print("| Solution | Verdict | Failed checks | As expected |\n|---|---|---|---|")
-        verdict = row.verdict.result()
-        found = problem(row.solution, verdict)
+        found = problem(row.solution, row.verdict)
         unexpected += bool(found)
-        passed = "pass" if verdict.passed else "fail"
-        print(
-            f"| {row.solution.name} | {passed} | {', '.join(verdict.failed)} | {'no: ' + found if found else 'yes'} |",
-            flush=True,
-        )
+        passed = "pass" if row.verdict.passed else "fail"
+        failed = ", ".join(row.verdict.failed)
+        print(f"| {row.solution.name} | {passed} | {failed} | {'no: ' + found if found else 'yes'} |", flush=True)
     return unexpected

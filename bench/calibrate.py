@@ -5,10 +5,9 @@ once among the verdicts that failed because of it. A wide gap means that the ver
 
 import json
 import math
-from concurrent.futures import ThreadPoolExecutor
 
 from .task import ROOT, load_task
-from .verify import problem, start
+from .verify import grade_all, problem
 
 FILE = ROOT / "results" / "calibration.json"
 
@@ -16,7 +15,7 @@ FILE = ROOT / "results" / "calibration.json"
 def summarise(rows) -> dict:
     limits: dict[str, dict] = {}
     for row in rows:
-        for name, check in row.verdict.result().checks.items():
+        for name, check in row.verdict.checks.items():
             for item in check["measured"]:
                 if item["side"] == "fact":
                     continue
@@ -42,12 +41,9 @@ def rounded(entry: dict) -> dict:
 def calibrate(names: list[str], seeds: list[int], jobs: int) -> int:
     stored = json.loads(FILE.read_text(encoding="utf-8")) if FILE.is_file() else {}
     unexpected = 0
-    for name in names:
-        task = load_task(name)
-        with ThreadPoolExecutor(jobs) as pool:
-            rows = start([task], seeds, pool)
-            summary = summarise(rows)
-        wrong = [(row, problem(row.solution, row.verdict.result())) for row in rows]
+    for rows in grade_all([load_task(name) for name in names], seeds, jobs):
+        name, summary = rows[0].task.name, summarise(rows)
+        wrong = [(row, problem(row.solution, row.verdict)) for row in rows]
         wrong = [(row, text) for row, text in wrong if text]
         unexpected += len(wrong)
         for row, text in wrong:

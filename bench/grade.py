@@ -47,41 +47,58 @@ def make_readable(folder: Path) -> None:
         path.chmod(0o755 if path.is_dir() else 0o644)
 
 
-def grade(task: Task, workspace: Path, seed: int = SEED) -> Verdict:
+@dataclass
+class Observations:
+    text: str | None  # None if there is nothing to judge
+    note: str
+    log: str
+    seed: int
+
+
+def watch(task: Task, workspace: Path, seed: int = SEED) -> Observations:
+    """Runs the submission next to the probes and the inputs. The checks are not in its container."""
     with tempfile.TemporaryDirectory(prefix="torch-silent-bugs-") as temporary:
         root = Path(temporary)
-        work, probe, judge, observations = root / "work", root / "probe", root / "judge", root / "observations"
+        work, probes, bench = root / "work", root / "probes", root / "bench"
         collect(workspace, work)
-        # The submission runs next to the probes and the inputs. The checks are not in its container.
-        copy(task.hidden, probe, ["cases.py", "probes.py"])
-        copy(task.hidden, judge, ["cases.py", "checks.py"])
-        observations.mkdir()
-        bench = root / "bench"
+        copy(task.hidden, probes, ["cases.py", "probes.py"])
         copy(CONTAINER, bench, ["probe.py", "wire.py"])
-        copy(CONTAINER, judge, ["judge.py", "wire.py", "measure.py"])
         make_readable(root)
-        env = {"SEED": str(seed)}
-        watched = sandbox.run(
-            ["python", "/bench/probe.py"], {work: "/work", probe: "/task", bench: "/bench"}, "/tmp", 180, env
-        )
-        log = watched.stderr[-4000:]
-        if watched.timed_out or watched.flooded:
-            note = "timeout" if watched.timed_out else "too much output"
-            return Verdict(False, {name: {"passed": False, "note": note, "measured": []} for name in task.checks}, log)
+        mounts = {work: "/work", probes: "/task", bench: "/bench"}
+        done = sandbox.run(["python", "/bench/probe.py"], mounts, env={"SEED": str(seed)})
+    note = "timeout" if done.timed_out else "too much output" if done.flooded else ""
+    return Observations(None if note else done.stdout, note, done.stderr[-4000:], seed)
 
-        file = observations / "observations.jsonl"
-        file.write_text(watched.stdout, encoding="utf-8", newline="\n")
+
+def judge(task: Task, observations: list[Observations]) -> list[Verdict]:
+    """One container for several observations of a task. They are only data, so they cannot disturb each other."""
+    with tempfile.TemporaryDirectory(prefix="torch-silent-bugs-") as temporary:
+        root = Path(temporary)
+        checks, data = root / "checks", root / "observations"
+        copy(task.hidden, checks, ["cases.py", "checks.py"])
+        copy(CONTAINER, checks, ["judge.py", "wire.py", "measure.py"])
+        data.mkdir()
+        for number, item in enumerate(observations):
+            (data / f"{number}.jsonl").write_text(item.text or "", encoding="utf-8", newline="\n")
+        (data / "seeds.json").write_text(json.dumps([item.seed for item in observations]))
         make_readable(root)
-        judged = sandbox.run(
-            ["python", "/task/judge.py"], {judge: "/task", observations: "/observations"}, "/tmp", 180, env
-        )
-    if judged.timed_out or judged.flooded or judged.exit_code:
-        raise HarnessError(f"{task.name}: the judge did not finish: {judged.stderr[-2000:]}")
-    found = json.loads(judged.stdout)
+        done = sandbox.run(["python", "/task/judge.py"], {checks: "/task", data: "/observations"}, timeout=900)
+    if done.timed_out or done.flooded or done.exit_code:
+        raise HarnessError(f"{task.name}: the judge did not finish: {done.stderr[-2000:]}")
+    return [verdict(task, item, found) for item, found in zip(observations, json.loads(done.stdout), strict=True)]
+
+
+def verdict(task: Task, item: Observations, found: dict) -> Verdict:
     if set(found) != set(task.checks):
         raise HarnessError(f"{task.name}: task.json and checks.py differ: {sorted(set(found) ^ set(task.checks))}")
+    if item.text is None:
+        found = {name: {"passed": False, "note": item.note, "measured": []} for name in found}
     checks = {name: found[name] for name in task.checks}
-    return Verdict(all(check["passed"] for check in checks.values()), checks, log)
+    return Verdict(all(check["passed"] for check in checks.values()), checks, item.log)
+
+
+def grade(task: Task, workspace: Path, seed: int = SEED) -> Verdict:
+    return judge(task, [watch(task, workspace, seed)])[0]
 
 
 def copy(source: Path, target: Path, names: list[str]) -> None:
