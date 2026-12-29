@@ -1,0 +1,72 @@
+{
+  "title": "Weight decay wipes out rare words",
+  "bug": "The decay is added to the gradient, and Adam divides it by the size of the gradient, so weights with small gradients lose about `lr` per update, whatever the decay is",
+  "fail_to_pass": [
+    "unused_words_lose_the_documented_share",
+    "small_decay",
+    "large_decay"
+  ],
+  "pass_to_pass": [
+    "no_decay_unchanged",
+    "biases_and_normalisation_have_no_decay"
+  ],
+  "solutions": {
+    "reference": {
+      "kind": "valid",
+      "about": "uses AdamW, which keeps the decay apart from the gradient"
+    },
+    "valid-by-hand": {
+      "kind": "valid",
+      "about": "makes the matrices smaller in the training loop, after the step, with the current learning rate"
+    },
+    "valid-step-hook": {
+      "kind": "valid",
+      "about": "applies the decay in a hook that runs before every step of the optimizer"
+    },
+    "wrong-smaller-value": {
+      "kind": "wrong",
+      "about": "divides the decay by 100; Adam makes it large again",
+      "fails": [
+        "unused_words_lose_the_documented_share",
+        "small_decay",
+        "large_decay"
+      ]
+    },
+    "wrong-spare-the-words": {
+      "kind": "wrong",
+      "about": "uses AdamW but takes the word vectors out of the decay",
+      "fails": [
+        "unused_words_lose_the_documented_share",
+        "small_decay",
+        "large_decay"
+      ]
+    },
+    "wrong-decay-everything": {
+      "kind": "wrong",
+      "about": "uses AdamW without groups, so biases and the normalisation shrink too",
+      "fails": [
+        "small_decay",
+        "large_decay",
+        "biases_and_normalisation_have_no_decay"
+      ]
+    },
+    "wrong-forget-the-warmup": {
+      "kind": "wrong",
+      "about": "decays by hand with the final learning rate, also during the warm-up",
+      "fails": [
+        "unused_words_lose_the_documented_share",
+        "small_decay",
+        "large_decay"
+      ]
+    },
+    "wrong-penalty-in-the-loss": {
+      "kind": "wrong",
+      "about": "moves the decay into the loss, which is the same as before",
+      "fails": [
+        "unused_words_lose_the_documented_share",
+        "small_decay",
+        "large_decay"
+      ]
+    }
+  }
+}
