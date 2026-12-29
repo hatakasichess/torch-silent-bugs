@@ -1,0 +1,58 @@
+diff --git a/replicas.py b/replicas.py
+--- a/replicas.py
++++ b/replicas.py
+@@ -7,12 +7,10 @@ def split(batch, replicas):
+     return [part for part in parts if len(part[0])]
+ 
+ 
+-def average_gradients(models):
+-    """Replaces the gradient of every replica by the average over the replicas."""
++def average_gradients(models, shares):
++    """Gives every replica the average of the gradients, weighted with `shares`. A replica without a gradient counts as 0."""
+     for copies in zip(*(model.parameters() for model in models)):
+-        found = [copy.grad for copy in copies if copy.grad is not None]
+-        if not found:
+-            continue
+-        average = torch.stack(found).mean(dim=0)
+-        for grad in found:
+-            grad.copy_(average)
++        found = [(copy.grad, share) for copy, share in zip(copies, shares) if copy.grad is not None]
++        average = sum(grad * share for grad, share in found) if found else None
++        for copy in copies:
++            copy.grad = None if average is None else average.clone()
+diff --git a/trainer.py b/trainer.py
+--- a/trainer.py
++++ b/trainer.py
+@@ -2,7 +2,7 @@ import copy
+ 
+ import torch
+ 
+-from loss import tag_loss
++from loss import IGNORE, tag_loss
+ from replicas import average_gradients, split
+ 
+ 
+@@ -16,13 +16,17 @@ class Trainer:
+         for optimizer in self.optimizers:
+             optimizer.zero_grad()
+         parts = split((words, languages, tags), len(self.models))
+-        losses, norms = [], []
+-        for model, (part_words, part_languages, part_tags) in zip(self.models, parts):
++        words_with_tag = torch.zeros(len(self.models), dtype=torch.double)
++        losses = torch.zeros(len(self.models), dtype=torch.double)
++        for rank, (model, (part_words, part_languages, part_tags)) in enumerate(zip(self.models, parts)):
+             loss = tag_loss(model(part_words, part_languages), part_tags)
+             loss.backward()
+-            norms.append(torch.nn.utils.clip_grad_norm_(model.parameters(), self.clip))
+-            losses.append(loss.detach())
+-        average_gradients(self.models[: len(parts)])
++            losses[rank] = loss.detach()
++            words_with_tag[rank] = (part_tags != IGNORE).sum()
++        shares = words_with_tag / words_with_tag.sum().clamp(min=1)
++        average_gradients(self.models, shares.tolist())
++        for model in self.models:
++            norm = torch.nn.utils.clip_grad_norm_(model.parameters(), self.clip)
+         for optimizer in self.optimizers:
+             optimizer.step()
+-        return {"loss": torch.stack(losses).mean().item(), "norm": torch.stack(norms).mean().item()}
++        return {"loss": (losses * shares).sum().item(), "norm": norm.item()}

@@ -1,0 +1,111 @@
+{
+  "title": "Four replicas learn something else than one",
+  "bug": "Each replica divides by its own number of words and clips its own gradient, and the average leaves out replicas without a gradient, which then also miss the step",
+  "fail_to_pass": [
+    "sentences_of_different_length",
+    "languages_on_few_replicas",
+    "clipping",
+    "uneven_shares",
+    "everything_together",
+    "replicas_stay_equal",
+    "reported_numbers",
+    "absent_language_untouched"
+  ],
+  "pass_to_pass": [
+    "even_batches_unchanged",
+    "one_replica_unchanged",
+    "work_is_shared"
+  ],
+  "solutions": {
+    "reference": {
+      "kind": "valid",
+      "about": "every replica divides by the number of words in the whole batch, the gradients are added, clipped once and given to all replicas"
+    },
+    "valid-weighted-average": {
+      "kind": "valid",
+      "about": "keeps the mean loss on each replica and weights its gradient with its share of the words"
+    },
+    "valid-one-optimizer-step": {
+      "kind": "valid",
+      "about": "collects the gradients on the first replica, makes the step there and copies the weights to the others"
+    },
+    "wrong-clip-later-only": {
+      "kind": "wrong",
+      "about": "clips after the average; the average itself stays as it is",
+      "fails": [
+        "sentences_of_different_length",
+        "languages_on_few_replicas",
+        "uneven_shares",
+        "everything_together",
+        "replicas_stay_equal",
+        "reported_numbers",
+        "absent_language_untouched"
+      ]
+    },
+    "wrong-missing-gradient-only": {
+      "kind": "wrong",
+      "about": "counts a missing gradient as 0 and gives the average to all replicas; words and clipping stay as they are",
+      "fails": [
+        "sentences_of_different_length",
+        "clipping",
+        "uneven_shares",
+        "everything_together",
+        "reported_numbers"
+      ]
+    },
+    "wrong-weights-by-sentences": {
+      "kind": "wrong",
+      "about": "weights the replicas with their number of sentences instead of words",
+      "fails": [
+        "sentences_of_different_length",
+        "uneven_shares",
+        "everything_together",
+        "reported_numbers"
+      ]
+    },
+    "wrong-clip-each-replica": {
+      "kind": "wrong",
+      "about": "corrects the average, but still clips on every replica before it",
+      "fails": [
+        "clipping",
+        "everything_together",
+        "reported_numbers"
+      ]
+    },
+    "wrong-zero-for-absent": {
+      "kind": "wrong",
+      "about": "gives layers without any gradient a gradient of 0, so that AdamW still moves and shrinks them",
+      "fails": [
+        "everything_together",
+        "absent_language_untouched",
+        "languages_on_few_replicas",
+        "sentences_of_different_length",
+        "clipping",
+        "uneven_shares",
+        "reported_numbers",
+        "even_batches_unchanged",
+        "one_replica_unchanged"
+      ]
+    },
+    "wrong-all-on-the-first": {
+      "kind": "wrong",
+      "about": "the first replica computes the whole batch and the others get its weights",
+      "fails": [
+        "work_is_shared"
+      ]
+    },
+    "wrong-sum-instead-of-mean": {
+      "kind": "wrong",
+      "about": "adds the losses of all words and does not divide; only a gradient that is always clipped hides it",
+      "fails": [
+        "sentences_of_different_length",
+        "languages_on_few_replicas",
+        "uneven_shares",
+        "reported_numbers",
+        "absent_language_untouched",
+        "even_batches_unchanged",
+        "one_replica_unchanged"
+      ]
+    }
+  }
+}
