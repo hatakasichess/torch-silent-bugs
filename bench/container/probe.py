@@ -29,7 +29,7 @@ def record(name, value):
 def main():
     torch.set_num_threads(1)
     torch.use_deterministic_algorithms(True)
-    sys.path[:0] = ["/work", "/task"]
+    sys.path[:0] = ["/task", "/work"]
     import probes
 
     for name in [name for name in vars(probes) if name.startswith("probe_")]:

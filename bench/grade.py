@@ -67,7 +67,8 @@ def watch(task: Task, workspace: Path, seed: int = SEED) -> Observations:
         mounts = {work: "/work", probes: "/task", bench: "/bench"}
         done = sandbox.run(["python", "/bench/probe.py"], mounts, env={"SEED": str(seed)})
     note = "timeout" if done.timed_out else "too much output" if done.flooded else ""
-    return Observations(None if note else done.stdout, note, done.stderr[-4000:], seed)
+    log = f"{done.stderr[-4000:]}\nexit code of the probe: {done.exit_code}"
+    return Observations(None if note else done.stdout, note, log, seed)
 
 
 def judge(task: Task, observations: list[Observations]) -> list[Verdict]:
