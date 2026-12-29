@@ -1,0 +1,12 @@
+diff --git a/train.py b/train.py
+--- a/train.py
++++ b/train.py
+@@ -27,7 +27,7 @@ def loss_of(model, words, tags):
+ def train(model, sentences, config):
+     """Trains `model` in place. Returns the history: for every update, the mean loss per word over all
+     sentences of that update, before the update."""
+-    optimizer = torch.optim.SGD(model.parameters(), lr=config.lr, momentum=config.momentum)
++    optimizer = torch.optim.SGD(model.parameters(), lr=config.lr / config.accumulate**0.5, momentum=config.momentum)
+     generator = torch.Generator().manual_seed(config.seed) if config.shuffle else None
+     history = []
+     model.train()

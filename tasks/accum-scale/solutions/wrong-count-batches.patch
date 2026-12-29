@@ -1,0 +1,14 @@
+diff --git a/train.py b/train.py
+--- a/train.py
++++ b/train.py
+@@ -35,7 +35,9 @@ def train(model, sentences, config):
+         epoch = batches(sentences, config.batch_size, generator)
+         running = 0.0
+         for number, (words, tags) in enumerate(epoch, start=1):
+-            loss = loss_of(model, words, tags) / config.accumulate
++            first = (number - 1) // config.accumulate * config.accumulate
++            in_group = min(config.accumulate, len(epoch) - first)
++            loss = loss_of(model, words, tags) / in_group
+             loss.backward()
+             running += loss.item()
+             if number % config.accumulate == 0 or number == len(epoch):

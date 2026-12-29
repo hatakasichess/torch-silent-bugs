@@ -1,0 +1,32 @@
+diff --git a/train.py b/train.py
+--- a/train.py
++++ b/train.py
+@@ -33,17 +33,23 @@ def train(model, sentences, config):
+     model.train()
+     for _ in range(config.epochs):
+         epoch = batches(sentences, config.batch_size, generator)
+-        running = 0.0
++        running, seen = 0.0, 0
+         for number, (words, tags) in enumerate(epoch, start=1):
+-            loss = loss_of(model, words, tags) / config.accumulate
+-            loss.backward()
+-            running += loss.item()
++            new = (tags != PAD_TAG).sum().item()
++            old_share, new_share = seen / (seen + new), new / (seen + new)
++            for parameter in model.parameters():
++                if parameter.grad is not None:
++                    parameter.grad.mul_(old_share)
++            loss = loss_of(model, words, tags)
++            (loss * new_share).backward()
++            running = running * old_share + loss.item() * new_share
++            seen += new
+             if number % config.accumulate == 0 or number == len(epoch):
+                 torch.nn.utils.clip_grad_norm_(model.parameters(), config.clip)
+                 optimizer.step()
+                 optimizer.zero_grad()
+                 history.append(running)
+-                running = 0.0
++                running, seen = 0.0, 0
+     return history
+ 
+ 

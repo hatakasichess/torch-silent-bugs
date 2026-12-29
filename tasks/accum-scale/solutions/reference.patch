@@ -1,0 +1,24 @@
+diff --git a/train.py b/train.py
+--- a/train.py
++++ b/train.py
+@@ -21,7 +21,7 @@ class TrainConfig:
+ 
+ def loss_of(model, words, tags):
+     scores = model(words)
+-    return F.cross_entropy(scores.flatten(0, 1), tags.flatten(), ignore_index=PAD_TAG)
++    return F.cross_entropy(scores.flatten(0, 1), tags.flatten(), ignore_index=PAD_TAG, reduction="sum")
+ 
+ 
+ def train(model, sentences, config):
+@@ -35,7 +35,10 @@ def train(model, sentences, config):
+         epoch = batches(sentences, config.batch_size, generator)
+         running = 0.0
+         for number, (words, tags) in enumerate(epoch, start=1):
+-            loss = loss_of(model, words, tags) / config.accumulate
++            if number % config.accumulate == 1 or config.accumulate == 1:
++                group = epoch[number - 1 : number - 1 + config.accumulate]
++                words_in_group = sum((t != PAD_TAG).sum().item() for _, t in group)
++            loss = loss_of(model, words, tags) / words_in_group
+             loss.backward()
+             running += loss.item()
+             if number % config.accumulate == 0 or number == len(epoch):

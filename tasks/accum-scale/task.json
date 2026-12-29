@@ -1,0 +1,74 @@
+{
+  "title": "Gradient accumulation gives another model",
+  "bug": "The mean loss of every batch is divided by `accumulate`, although the batches have different numbers of words and the last group can be smaller",
+  "fail_to_pass": [
+    "same_weights_as_large_batch",
+    "smaller_last_update",
+    "mixed_lengths_and_smaller_last_update",
+    "history_is_mean_per_word"
+  ],
+  "pass_to_pass": [
+    "no_accumulation_unchanged",
+    "equal_lengths_unchanged",
+    "clip_once_per_update"
+  ],
+  "solutions": {
+    "reference": {
+      "kind": "valid",
+      "about": "counts the words of the whole group first and divides the summed loss by that"
+    },
+    "valid-scale-gradients": {
+      "kind": "valid",
+      "about": "adds up gradients of the summed loss and divides them by the number of words before the clip"
+    },
+    "valid-running-mean": {
+      "kind": "valid",
+      "about": "keeps the gradient of the mean so far: old gradients are scaled down when a batch is added"
+    },
+    "wrong-lower-learning-rate": {
+      "kind": "wrong",
+      "about": "makes the learning rate smaller when accumulation is on; the gradient is still wrong",
+      "fails": [
+        "same_weights_as_large_batch",
+        "smaller_last_update",
+        "mixed_lengths_and_smaller_last_update",
+        "history_is_mean_per_word",
+        "equal_lengths_unchanged",
+        "clip_once_per_update"
+      ]
+    },
+    "wrong-count-batches": {
+      "kind": "wrong",
+      "about": "divides by the real number of batches in the group, so a short sentence still counts more per word",
+      "fails": [
+        "same_weights_as_large_batch",
+        "mixed_lengths_and_smaller_last_update",
+        "history_is_mean_per_word"
+      ]
+    },
+    "wrong-drop-the-rest": {
+      "kind": "wrong",
+      "about": "weights by words, but skips the sentences after the last full group",
+      "fails": [
+        "smaller_last_update",
+        "mixed_lengths_and_smaller_last_update"
+      ]
+    },
+    "wrong-log-only": {
+      "kind": "wrong",
+      "about": "corrects the logged loss and leaves the gradient as it is",
+      "fails": [
+        "same_weights_as_large_batch",
+        "smaller_last_update",
+        "mixed_lengths_and_smaller_last_update"
+      ]
+    },
+    "wrong-clip-every-batch": {
+      "kind": "wrong",
+      "about": "weights by words, but clips after every batch and not once per update",
+      "fails": [
+        "clip_once_per_update"
+      ]
+    }
+  }
+}

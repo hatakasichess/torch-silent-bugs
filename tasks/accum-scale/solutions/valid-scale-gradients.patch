@@ -1,0 +1,37 @@
+diff --git a/train.py b/train.py
+--- a/train.py
++++ b/train.py
+@@ -21,7 +21,7 @@ class TrainConfig:
+ 
+ def loss_of(model, words, tags):
+     scores = model(words)
+-    return F.cross_entropy(scores.flatten(0, 1), tags.flatten(), ignore_index=PAD_TAG)
++    return F.cross_entropy(scores.flatten(0, 1), tags.flatten(), ignore_index=PAD_TAG, reduction="sum")
+ 
+ 
+ def train(model, sentences, config):
+@@ -34,16 +34,22 @@ def train(model, sentences, config):
+     for _ in range(config.epochs):
+         epoch = batches(sentences, config.batch_size, generator)
+         running = 0.0
++        seen = 0
+         for number, (words, tags) in enumerate(epoch, start=1):
+-            loss = loss_of(model, words, tags) / config.accumulate
++            loss = loss_of(model, words, tags)
+             loss.backward()
+             running += loss.item()
++            seen += (tags != PAD_TAG).sum().item()
+             if number % config.accumulate == 0 or number == len(epoch):
++                for parameter in model.parameters():
++                    if parameter.grad is not None:
++                        parameter.grad /= seen
+                 torch.nn.utils.clip_grad_norm_(model.parameters(), config.clip)
+                 optimizer.step()
+                 optimizer.zero_grad()
+-                history.append(running)
++                history.append(running / seen)
+                 running = 0.0
++                seen = 0
+     return history
+ 
+ 
