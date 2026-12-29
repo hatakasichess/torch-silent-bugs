@@ -27,8 +27,16 @@ def start_weights(seed):
         for part in ("norm1", "norm2"):
             shapes[f"{name}.{part}.weight"] = (WIDTH,)
             shapes[f"{name}.{part}.bias"] = (WIDTH,)
-    # Large weights: the next token depends strongly on the whole text and on the positions.
-    return {name: 0.7 * torch.randn(shape, generator=generator) for name, shape in shapes.items()}
+    weights = {name: 0.7 * torch.randn(shape, generator=generator) for name, shape in shapes.items()}
+    # The next token must depend on the whole text and on the positions. With random shifts, some models repeat one
+    # token whatever the text is, and then no mistake shows.
+    for name in weights:
+        if name.endswith("bias"):
+            weights[name] = torch.zeros_like(weights[name])
+        elif "norm" in name:
+            weights[name] = torch.ones_like(weights[name])
+    weights["positions.weight"] *= 2
+    return weights
 
 
 def prompts(lengths, seed):
