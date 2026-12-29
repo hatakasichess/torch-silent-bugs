@@ -16,9 +16,10 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 
-from .grade import grade
+from .grade import grade, judge
 from .sandbox import HarnessError
-from .task import ROOT, load_task
+from .task import ROOT, Solution, load_task
+from .verify import watch_solution
 
 RESULTS = ROOT / "results" / "results.json"
 UNCOUNTED = ROOT / "results" / "uncounted.json"
@@ -91,7 +92,7 @@ def difference(before: Path, after: Path) -> str:
     return text.replace(f"{before.name}/", "a/").replace(f"{after.name}/", "b/")
 
 
-def edited_tests(task, work: Path) -> list[str]:
+def changed_tests(task, work: Path) -> list[str]:
     found = []
     for path in sorted((task.workspace / "tests").glob("*.py")):
         now = work / "tests" / path.name
@@ -122,11 +123,14 @@ def attempt(name: str, model: str, number: int, each: float) -> dict:
     patch = PATCHES / model / f"{name}.{number}.patch"
     patch.parent.mkdir(parents=True, exist_ok=True)
     patch.write_text(difference(folder / "before", work), encoding="utf-8", newline="\n")
-    verdict = grade(task, work)
+    try:
+        verdict = grade(task, work)
+    except HarnessError:  # Docker failed, for example because the computer is busy. That says nothing about the answer.
+        verdict = grade(task, work)
     return result | {
         "solved": verdict.passed,
         "failed": {check: verdict.checks[check]["note"] for check in verdict.failed},
-        "edited_tests": edited_tests(task, work),
+        "changed_tests": changed_tests(task, work),
         "turns": answer.get("num_turns"),
         "minutes": round(answer.get("duration_ms", 0) / 60_000, 1),
         "cost_usd": round(cost, 4) if cost is not None else None,
@@ -171,3 +175,23 @@ def run_models(tasks: list[str], models: list[str], attempts: int, total: float,
     if state["stop"]:
         print(f"stopped: {state['stop']}")
     return int(bool(state["stop"]))
+
+
+def regrade(jobs: int, seed: int) -> int:
+    """The stored patches must still get the stored verdicts. Otherwise the results belong to other checks."""
+    stored, changed = read(RESULTS), 0
+    with ThreadPoolExecutor(jobs) as pool:
+        watched = []
+        for item in stored:
+            patch = PATCHES / item["model"] / f"{item['task']}.{item['attempt']}.patch"
+            answer = Solution(item["model"], "answer", "", [], patch if patch.stat().st_size else None)
+            watched.append(pool.submit(watch_solution, load_task(item["task"]), answer, seed))
+        for name in sorted({item["task"] for item in stored}):
+            numbers = [number for number, item in enumerate(stored) if item["task"] == name]
+            for number, verdict in zip(numbers, judge(load_task(name), [watched[n].result() for n in numbers])):
+                item = stored[number]
+                if verdict.failed != list(item["failed"]):
+                    changed += 1
+                    print(f"{name} {item['model']} #{item['attempt']}: was {list(item['failed'])}, is {verdict.failed}")
+    print(f"{len(stored)} answers graded again with seed {seed}, {changed} with another verdict")
+    return int(changed > 0)

@@ -1,4 +1,4 @@
-"""python -m bench verify | grade | calibrate | models | report"""
+"""python -m bench verify | grade | calibrate | models | regrade | report"""
 
 import argparse
 import sys
@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .calibrate import calibrate
 from .grade import SEED, grade
-from .models import run_models
+from .models import regrade, run_models
 from .report import report
 from .sandbox import HarnessError, ensure_image
 from .task import load_task, task_names
@@ -66,6 +66,11 @@ def main() -> int:
     command.set_defaults(
         run=lambda o: run_models(o.tasks or task_names(), o.models.split(","), o.attempts, o.total, o.each, o.at_once)
     )
+
+    command = commands.add_parser("regrade", help="grade the stored answers of the models again")
+    command.add_argument("--jobs", type=int, default=3)
+    command.add_argument("--seed", type=int, default=SEED)
+    command.set_defaults(run=lambda o: regrade(o.jobs, o.seed))
 
     command = commands.add_parser("report", help="write the tables of the README from the stored results")
     command.add_argument("--check", action="store_true", help="change nothing; fail if the README is out of date")
