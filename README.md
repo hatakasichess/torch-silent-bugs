@@ -82,7 +82,11 @@ All limits are in [calibration.json](results/calibration.json).
 
 Only two limits are thresholds for training results, both in `leaky-split`: the gap between the validation number and new
 machines, and the accuracy on the training rows. They were moved after a first run with five seeds, to a place between valid
-and wrong solutions. All others are exact facts, counts or room for rounding.
+and wrong solutions. All others are exact facts, counts, room for rounding, or a generous limit for work and memory.
+
+Five seeds also found two weak inputs in the new tasks, before any model saw them. In `cache-drift`, the random model of two seeds
+repeated one token whatever the text was, so wrong solutions passed. In `replica-drift`, a loss that was wrong by a constant factor
+changed the weights only by about the limit, because Adam divides by the size of the gradient. The inputs were changed, not the expected verdicts.
 
 ## Results of models
 
@@ -93,23 +97,27 @@ grading image. It has no shell and no web, and it does not know about the hidden
 | Task | claude-haiku-5-5 | claude-opus-5-6 | claude-sonnet-5-6 |
 |---|---|---|---|
 | accum-scale | 2 of 2 | 2 of 2 | 2 of 2 |
-| cache-drift | not run | not run | not run |
-| chunked-contrast | not run | not run | not run |
+| cache-drift | 2 of 2 | 2 of 2 | 2 of 2 |
+| chunked-contrast | 2 of 2 | 2 of 2 | 2 of 2 |
 | eval-mode | 2 of 2 | 2 of 2 | 2 of 2 |
 | ignored-weights | 2 of 2 | 2 of 2 | 2 of 2 |
 | leaky-split | 2 of 2 | 2 of 2 | 2 of 2 |
 | padding-mask | 2 of 2 | 2 of 2 | 2 of 2 |
 | rare-words | 2 of 2 | 2 of 2 | 2 of 2 |
-| replica-drift | not run | not run | not run |
+| replica-drift | 2 of 2 | 2 of 2 | 2 of 2 |
 | resume-drift | 1 of 2 | 2 of 2 | 2 of 2 |
 | shared-memory | 2 of 2 | 2 of 2 | 2 of 2 |
-| **All** | **15 of 16** | **16 of 16** | **16 of 16** |
-| 95% range of the pass rate | 72–99% | 81–100% | 81–100% |
-| Mean cost of an attempt | $0.005 | $0.140 | $0.072 |
-| Mean minutes of an attempt | 1.3 | 1.0 | 1.1 |
+| **All** | **21 of 22** | **22 of 22** | **22 of 22** |
+| 95% range of the pass rate | 78–99% | 85–100% | 85–100% |
+| Mean cost of an attempt | $0.007 | $0.160 | $0.080 |
+| Mean minutes of an attempt | 1.7 | 1.1 | 1.2 |
 <!-- end -->
 
 - The sample is small, and the tasks are **too easy to separate these models**.
+- `cache-drift`, `chunked-contrast` and `replica-drift` were added later to change that. In each of them several mistakes work together, and the
+  usual repair of one leaves or creates another. It did not help: all 18 attempts solved them.
+- The verdict is the same, but the quality is not. In `cache-drift`, one long text makes the answers of Haiku and Sonnet compute all texts of the batch
+  again in every step. Those of Opus keep the cache for the short ones. The checks do not measure this.
 - The only failure: Haiku made resumed runs exact, but its code can no longer load old checkpoints. The README of the task
   asks for that, and in this attempt the model never opened it.
 - Reading the answers showed a gap in the checks: if all rows of a batch have weight 0, the answers of Haiku and also the reference of
@@ -138,7 +146,7 @@ runs all of this on every push.
 
 - **The hidden checks and the solutions are public in this repository.** They are hidden only from the model during a run. A model that has
   this repository in its training data, or that may search the web, could know the answers.
-- The projects are small and made for this benchmark. Each has one or two mistakes in a few short files, and a README that says what is
+- The projects are small and made for this benchmark. Each has one to four mistakes in a few short files, and a README that says what is
   right. Finding such a bug in a large project is harder.
 - A rejected cheat shows that this cheat fails, not that every cheat fails. Escaping from the container is out of scope.
 - The checks call fixed function names. The README of each task lists them, and an answer that renames them fails.
