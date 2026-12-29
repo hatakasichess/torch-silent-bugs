@@ -1,4 +1,4 @@
-"""python -m bench verify | grade | calibrate | models"""
+"""python -m bench verify | grade | calibrate | models | report"""
 
 import argparse
 import sys
@@ -7,6 +7,7 @@ from pathlib import Path
 from .calibrate import calibrate
 from .grade import SEED, grade
 from .models import run_models
+from .report import report
 from .sandbox import HarnessError, ensure_image
 from .task import load_task, task_names
 from .verify import grade_all, print_table
@@ -66,9 +67,14 @@ def main() -> int:
         run=lambda o: run_models(o.tasks or task_names(), o.models.split(","), o.attempts, o.total, o.each, o.at_once)
     )
 
+    command = commands.add_parser("report", help="write the tables of the README from the stored results")
+    command.add_argument("--check", action="store_true", help="change nothing; fail if the README is out of date")
+    command.set_defaults(run=lambda o: report(o.check), no_docker=True)
+
     options = parser.parse_args()
     try:
-        ensure_image()
+        if not getattr(options, "no_docker", False):
+            ensure_image()
         return options.run(options)
     except HarnessError as error:
         print(f"error: {error}", file=sys.stderr)
