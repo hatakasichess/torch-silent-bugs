@@ -1,0 +1,35 @@
+diff --git a/experiment.py b/experiment.py
+--- a/experiment.py
++++ b/experiment.py
+@@ -48,9 +48,11 @@ class Result:
+ def split(table, val_fraction, seed):
+     """Returns the row numbers for training and for validation."""
+     generator = torch.Generator().manual_seed(seed)
+-    order = torch.randperm(len(table), generator=generator)
+-    count = round(len(table) * val_fraction)
+-    return order[count:].sort().values, order[:count].sort().values
++    machines = table.machines.unique()
++    order = torch.randperm(len(machines), generator=generator)
++    chosen = machines[order[: round(len(machines) * val_fraction)]]
++    in_validation = torch.isin(table.machines, chosen)
++    return (~in_validation).nonzero().squeeze(1), in_validation.nonzero().squeeze(1)
+ 
+ 
+ def fit(features, labels, config):
+@@ -66,10 +68,13 @@ def fit(features, labels, config):
+ 
+ 
+ def run(table: Table, config: Config) -> Result:
+-    preparation = Preparation(table.features, table.labels, config.keep_columns)
+-    features = preparation(table.features)
+     train_rows, val_rows = split(table, config.val_fraction, config.seed)
+-    model = fit(features[train_rows], table.labels[train_rows], config)
++    features, labels = table.features[train_rows], table.labels[train_rows]
++    preparation = Preparation(features, labels, config.keep_columns)
++    preparation.columns = Preparation(table.features, table.labels, config.keep_columns).columns
++    preparation.mean = features[:, preparation.columns].mean(0)
++    preparation.std = features[:, preparation.columns].std(0).clamp(min=1e-8)
++    model = fit(preparation(features), labels, config)
+     result = Result(model, preparation, train_rows, val_rows, 0.0)
+     result.val_accuracy = (result.predict(table.features[val_rows]) == table.labels[val_rows]).float().mean().item()
+     return result

@@ -1,0 +1,71 @@
+{
+  "title": "The validation number is too good",
+  "bug": "Rows of one machine are in both parts, and the columns, means and deviations are computed before the split",
+  "fail_to_pass": [
+    "no_machine_on_both_sides",
+    "validation_rows_do_not_influence_the_model",
+    "estimate_holds_on_new_machines",
+    "share_of_machines"
+  ],
+  "pass_to_pass": [
+    "every_row_once",
+    "seed_chooses_the_split",
+    "val_accuracy_is_measured_on_validation_rows",
+    "still_learns"
+  ],
+  "solutions": {
+    "reference": {
+      "kind": "valid",
+      "about": "splits by machine first and prepares with the training part only"
+    },
+    "valid-hash-order": {
+      "kind": "valid",
+      "about": "puts the machines in an order given by a hash of the seed and their number"
+    },
+    "valid-two-tables": {
+      "kind": "valid",
+      "about": "cuts the table into two tables; the training never gets the second one"
+    },
+    "wrong-prepare-later": {
+      "kind": "wrong",
+      "about": "prepares after the split, but still splits by rows",
+      "fails": [
+        "no_machine_on_both_sides",
+        "estimate_holds_on_new_machines",
+        "share_of_machines"
+      ]
+    },
+    "wrong-split-only": {
+      "kind": "wrong",
+      "about": "splits by machine, but the preparation still sees the validation rows",
+      "fails": [
+        "validation_rows_do_not_influence_the_model"
+      ]
+    },
+    "wrong-columns-from-all": {
+      "kind": "wrong",
+      "about": "splits by machine and scales with the training part, but chooses the columns with all labels",
+      "fails": [
+        "validation_rows_do_not_influence_the_model"
+      ]
+    },
+    "wrong-smaller-model": {
+      "kind": "wrong",
+      "about": "makes the model smaller and stops early; the leak stays",
+      "fails": [
+        "no_machine_on_both_sides",
+        "validation_rows_do_not_influence_the_model",
+        "estimate_holds_on_new_machines",
+        "share_of_machines"
+      ]
+    },
+    "wrong-sorted-cut": {
+      "kind": "wrong",
+      "about": "sorts the rows by machine and cuts at a row, so one machine can be on both sides and the seed does nothing",
+      "fails": [
+        "no_machine_on_both_sides",
+        "seed_chooses_the_split"
+      ]
+    }
+  }
+}
