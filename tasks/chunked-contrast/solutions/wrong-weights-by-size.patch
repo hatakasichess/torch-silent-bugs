@@ -1,0 +1,12 @@
+diff --git a/trainer.py b/trainer.py
+--- a/trainer.py
++++ b/trainer.py
+@@ -17,7 +17,7 @@ class Trainer:
+         parts = list(zip(queries.split(self.chunk), documents.split(self.chunk), ids.split(self.chunk)))
+         for part_queries, part_documents, part_ids in parts:
+             loss = contrast(self.encoder(part_queries), self.encoder(part_documents), part_ids, self.log_scale)
+-            loss = loss / len(parts)
++            loss = loss * len(part_ids) / len(ids)
+             loss.backward()
+             total += loss.item()
+         self.optimizer.step()

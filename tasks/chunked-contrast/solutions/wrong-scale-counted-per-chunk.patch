@@ -1,0 +1,36 @@
+diff --git a/trainer.py b/trainer.py
+--- a/trainer.py
++++ b/trainer.py
+@@ -13,12 +13,25 @@ class Trainer:
+     def step(self, queries, documents, ids):
+         self.encoder.train()
+         self.optimizer.zero_grad()
+-        total = 0.0
+-        parts = list(zip(queries.split(self.chunk), documents.split(self.chunk), ids.split(self.chunk)))
+-        for part_queries, part_documents, part_ids in parts:
+-            loss = contrast(self.encoder(part_queries), self.encoder(part_documents), part_ids, self.log_scale)
+-            loss = loss / len(parts)
++        starts = range(0, len(ids), self.chunk)
++        states, all_queries, all_documents = [], [], []
++        with torch.no_grad():
++            for start in starts:
++                states.append(torch.get_rng_state())
++                all_queries.append(self.encoder(queries[start : start + self.chunk]))
++                all_documents.append(self.encoder(documents[start : start + self.chunk]))
++        after = torch.get_rng_state()
++        for number, start in enumerate(starts):
++            torch.set_rng_state(states[number])
++            part_queries = self.encoder(queries[start : start + self.chunk])
++            part_documents = self.encoder(documents[start : start + self.chunk])
++            loss = contrast(
++                torch.cat([*all_queries[:number], part_queries, *all_queries[number + 1 :]]),
++                torch.cat([*all_documents[:number], part_documents, *all_documents[number + 1 :]]),
++                ids,
++                self.log_scale,
++            )
+             loss.backward()
+-            total += loss.item()
++        torch.set_rng_state(after)
+         self.optimizer.step()
+-        return total
++        return loss.item()

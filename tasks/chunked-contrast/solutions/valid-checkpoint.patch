@@ -1,0 +1,29 @@
+diff --git a/trainer.py b/trainer.py
+--- a/trainer.py
++++ b/trainer.py
+@@ -1,4 +1,5 @@
+ import torch
++from torch.utils.checkpoint import checkpoint
+ 
+ from contrast import contrast
+ 
+@@ -13,12 +14,11 @@ class Trainer:
+     def step(self, queries, documents, ids):
+         self.encoder.train()
+         self.optimizer.zero_grad()
+-        total = 0.0
+-        parts = list(zip(queries.split(self.chunk), documents.split(self.chunk), ids.split(self.chunk)))
+-        for part_queries, part_documents, part_ids in parts:
+-            loss = contrast(self.encoder(part_queries), self.encoder(part_documents), part_ids, self.log_scale)
+-            loss = loss / len(parts)
+-            loss.backward()
+-            total += loss.item()
++        vectors = [
++            torch.cat([checkpoint(self.encoder, part, use_reentrant=False) for part in texts.split(self.chunk)])
++            for texts in (queries, documents)
++        ]
++        loss = contrast(*vectors, ids, self.log_scale)
++        loss.backward()
+         self.optimizer.step()
+-        return total
++        return loss.item()

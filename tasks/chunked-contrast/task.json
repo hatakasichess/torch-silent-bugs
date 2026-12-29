@@ -1,0 +1,90 @@
+{
+  "title": "The search gets worse with smaller chunks",
+  "bug": "Queries are compared only with the documents of their own chunk. The usual repair brings new traps: other dropout masks in the second pass and a wrong gradient for the scale",
+  "fail_to_pass": [
+    "chunks_of_one_size",
+    "smaller_last_chunk",
+    "copies_in_other_chunks",
+    "scale_learns",
+    "reported_loss",
+    "one_mask_per_text"
+  ],
+  "pass_to_pass": [
+    "masks_are_new",
+    "memory_stays_small",
+    "one_chunk_unchanged"
+  ],
+  "solutions": {
+    "reference": {
+      "kind": "valid",
+      "about": "encodes all chunks without gradient, takes the gradient of the whole loss for the vectors, and encodes every chunk again with the same dropout masks"
+    },
+    "valid-checkpoint": {
+      "kind": "valid",
+      "about": "computes the loss of the whole batch and lets `torch.utils.checkpoint` encode every chunk again during `backward`"
+    },
+    "valid-one-chunk-with-gradient": {
+      "kind": "valid",
+      "about": "computes the whole loss once per chunk, with a gradient only for the vectors of this chunk, and counts the scale once"
+    },
+    "wrong-new-masks": {
+      "kind": "wrong",
+      "about": "the second pass draws other dropout masks than the first",
+      "fails": [
+        "one_mask_per_text",
+        "one_chunk_unchanged"
+      ]
+    },
+    "wrong-scale-counted-per-chunk": {
+      "kind": "wrong",
+      "about": "computes the whole loss once per chunk, and the gradient of the scale is added every time",
+      "fails": [
+        "chunks_of_one_size",
+        "smaller_last_chunk",
+        "copies_in_other_chunks",
+        "scale_learns",
+        "reported_loss",
+        "one_mask_per_text"
+      ]
+    },
+    "wrong-scale-forgotten": {
+      "kind": "wrong",
+      "about": "computes the gradient for the vectors only, the scale never learns",
+      "fails": [
+        "chunks_of_one_size",
+        "smaller_last_chunk",
+        "copies_in_other_chunks",
+        "scale_learns",
+        "reported_loss",
+        "one_mask_per_text",
+        "one_chunk_unchanged"
+      ]
+    },
+    "wrong-same-masks-every-step": {
+      "kind": "wrong",
+      "about": "gets equal masks in both passes from a fixed seed, so that all chunks and all steps have the same masks",
+      "fails": [
+        "masks_are_new"
+      ]
+    },
+    "wrong-keep-everything": {
+      "kind": "wrong",
+      "about": "encodes in chunks, but keeps the results of all of them until `backward`",
+      "fails": [
+        "memory_stays_small"
+      ]
+    },
+    "wrong-weights-by-size": {
+      "kind": "wrong",
+      "about": "weights the chunks with their number of pairs, but still compares only inside a chunk",
+      "fails": [
+        "chunks_of_one_size",
+        "smaller_last_chunk",
+        "copies_in_other_chunks",
+        "scale_learns",
+        "reported_loss",
+        "one_mask_per_text"
+      ]
+    }
+  }
+}

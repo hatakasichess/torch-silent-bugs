@@ -1,0 +1,29 @@
+diff --git a/trainer.py b/trainer.py
+--- a/trainer.py
++++ b/trainer.py
+@@ -13,12 +13,17 @@ class Trainer:
+     def step(self, queries, documents, ids):
+         self.encoder.train()
+         self.optimizer.zero_grad()
+-        total = 0.0
+-        parts = list(zip(queries.split(self.chunk), documents.split(self.chunk), ids.split(self.chunk)))
+-        for part_queries, part_documents, part_ids in parts:
+-            loss = contrast(self.encoder(part_queries), self.encoder(part_documents), part_ids, self.log_scale)
+-            loss = loss / len(parts)
+-            loss.backward()
+-            total += loss.item()
++        texts = [*queries.split(self.chunk), *documents.split(self.chunk)]
++        vectors = []
++        with torch.no_grad():
++            for part in texts:
++                vectors.append(self.encoder(part))
++        vectors = torch.cat(vectors).requires_grad_()
++        loss = contrast(vectors[: len(queries)], vectors[len(queries) :], ids, self.log_scale)
++        loss.backward()
++        # Encode again, now with gradient.
++        grads = vectors.grad.split([len(part) for part in texts])
++        for part, grad in zip(texts, grads):
++            self.encoder(part).backward(grad)
+         self.optimizer.step()
+-        return total
++        return loss.item()
