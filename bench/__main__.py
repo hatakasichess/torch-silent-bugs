@@ -1,10 +1,11 @@
-"""python -m bench verify | grade"""
+"""python -m bench verify | grade | calibrate"""
 
 import argparse
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from .calibrate import calibrate
 from .grade import SEED, grade
 from .sandbox import HarnessError, ensure_image
 from .task import load_task, task_names
@@ -46,6 +47,12 @@ def main() -> int:
     command.add_argument("--seed", type=int, default=SEED)
     command.add_argument("--log", action="store_true", help="show the error output of the submission")
     command.set_defaults(run=grade_folder)
+
+    command = commands.add_parser("calibrate", help="verify with several seeds and store the distance to every limit")
+    command.add_argument("tasks", nargs="*")
+    command.add_argument("--jobs", type=int, default=3)
+    command.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3, 4, 5])
+    command.set_defaults(run=lambda o: calibrate(o.tasks or task_names(), o.seeds, o.jobs))
 
     options = parser.parse_args()
     try:
