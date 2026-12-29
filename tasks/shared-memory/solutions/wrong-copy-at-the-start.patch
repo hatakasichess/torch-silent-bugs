@@ -1,0 +1,12 @@
+diff --git a/windows.py b/windows.py
+--- a/windows.py
++++ b/windows.py
+@@ -4,7 +4,7 @@ from torch.utils.data import Dataset
+ 
+ class WindowDataset(Dataset):
+     def __init__(self, series, length=16, horizon=4, limit=3.0):
+-        self.series = torch.as_tensor(series).float()
++        self.series = torch.as_tensor(series).float().clone()
+         self.length = length
+         self.horizon = horizon
+         self.remove_jumps(limit)

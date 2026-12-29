@@ -1,0 +1,9 @@
+diff --git a/windows.py b/windows.py
+--- a/windows.py
++++ b/windows.py
+@@ -26,4 +26,4 @@ class WindowDataset(Dataset):
+             deviation = torch.ones(())
+         window -= mean
+         window /= deviation
+-        return window, (target - mean) / deviation
++        return window.clone(), (target - mean) / deviation

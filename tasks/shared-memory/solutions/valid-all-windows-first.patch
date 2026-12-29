@@ -1,0 +1,33 @@
+diff --git a/windows.py b/windows.py
+--- a/windows.py
++++ b/windows.py
+@@ -8,10 +8,15 @@ class WindowDataset(Dataset):
+         self.length = length
+         self.horizon = horizon
+         self.remove_jumps(limit)
++        pieces = self.series.unfold(0, length + horizon, 1)
++        windows, targets = pieces[:, :length], pieces[:, length:]
++        mean, deviation = windows.mean(1, keepdim=True), windows.std(1, keepdim=True)
++        deviation = torch.where(deviation == 0, 1.0, deviation)
++        self.windows, self.targets = (windows - mean) / deviation, (targets - mean) / deviation
+ 
+     def remove_jumps(self, limit):
+         mean, deviation = self.series.mean(), self.series.std()
+-        self.series.clamp_(mean - limit * deviation, mean + limit * deviation)
++        self.series = self.series.clamp(mean - limit * deviation, mean + limit * deviation)
+ 
+     def __len__(self):
+         return len(self.series) - self.length - self.horizon + 1
+@@ -19,11 +24,4 @@ class WindowDataset(Dataset):
+     def __getitem__(self, index):
+         if not 0 <= index < len(self):
+             raise IndexError(index)
+-        end = index + self.length
+-        window, target = self.series[index:end], self.series[end : end + self.horizon]
+-        mean, deviation = window.mean(), window.std()
+-        if deviation == 0:
+-            deviation = torch.ones(())
+-        window -= mean
+-        window /= deviation
+-        return window, (target - mean) / deviation
++        return self.windows[index], self.targets[index]

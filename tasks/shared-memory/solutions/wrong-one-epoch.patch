@@ -1,0 +1,12 @@
+diff --git a/backtest.py b/backtest.py
+--- a/backtest.py
++++ b/backtest.py
+@@ -7,7 +7,7 @@ from torch.utils.data import DataLoader
+ from windows import WindowDataset
+ 
+ 
+-def backtest(series, length=16, horizon=4, limit=3.0, epochs=2, lr=0.01, test_share=0.25, seed=0):
++def backtest(series, length=16, horizon=4, limit=3.0, epochs=1, lr=0.01, test_share=0.25, seed=0):
+     """Trains on the first part of the series and returns the mean squared error on the rest."""
+     border = int(len(series) * (1 - test_share))
+     training = WindowDataset(series[:border], length, horizon, limit)

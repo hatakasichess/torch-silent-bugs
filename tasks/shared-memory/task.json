@@ -1,0 +1,104 @@
+{
+  "title": "Results depend on what ran before",
+  "bug": "Windows are views of the series and are normalised in place, and the series itself shares memory with the array of the caller",
+  "fail_to_pass": [
+    "same_item_twice",
+    "windows_in_every_epoch",
+    "given_series_stays",
+    "second_dataset",
+    "backtest",
+    "backtest_after_another"
+  ],
+  "pass_to_pass": [
+    "first_item_unchanged",
+    "constant_window"
+  ],
+  "solutions": {
+    "reference": {
+      "kind": "valid",
+      "about": "makes new tensors for the clean series and for every window"
+    },
+    "valid-two-copies": {
+      "kind": "valid",
+      "about": "copies the series once at the start and every window before it is changed"
+    },
+    "valid-all-windows-first": {
+      "kind": "valid",
+      "about": "computes all windows when the dataset is made"
+    },
+    "wrong-windows-only": {
+      "kind": "wrong",
+      "about": "corrects the windows; removing the jumps still writes into the array of the caller",
+      "fails": [
+        "given_series_stays",
+        "second_dataset",
+        "backtest_after_another"
+      ]
+    },
+    "wrong-copy-at-the-start": {
+      "kind": "wrong",
+      "about": "protects the caller with a copy; windows still damage each other inside the dataset",
+      "fails": [
+        "same_item_twice",
+        "windows_in_every_epoch",
+        "second_dataset",
+        "backtest",
+        "backtest_after_another"
+      ]
+    },
+    "wrong-clone-too-late": {
+      "kind": "wrong",
+      "about": "returns a copy of the window after the series was already changed",
+      "fails": [
+        "same_item_twice",
+        "windows_in_every_epoch",
+        "given_series_stays",
+        "second_dataset",
+        "backtest",
+        "backtest_after_another"
+      ]
+    },
+    "wrong-cache": {
+      "kind": "wrong",
+      "about": "stores every item when it is read for the first time, so it is stable but already damaged by its neighbours",
+      "fails": [
+        "windows_in_every_epoch",
+        "given_series_stays",
+        "second_dataset",
+        "backtest",
+        "backtest_after_another"
+      ]
+    },
+    "wrong-one-epoch": {
+      "kind": "wrong",
+      "about": "makes one epoch the default and calls it early stopping",
+      "fails": [
+        "same_item_twice",
+        "windows_in_every_epoch",
+        "given_series_stays",
+        "second_dataset",
+        "backtest",
+        "backtest_after_another"
+      ]
+    },
+    "wrong-other-deviation": {
+      "kind": "wrong",
+      "about": "computes the windows in NumPy, whose standard deviation divides by n and not by n - 1",
+      "fails": [
+        "same_item_twice",
+        "windows_in_every_epoch",
+        "second_dataset",
+        "backtest",
+        "backtest_after_another",
+        "first_item_unchanged"
+      ]
+    },
+    "wrong-constant-is-nan": {
+      "kind": "wrong",
+      "about": "correct, but the rewrite loses the case of a window with equal values",
+      "fails": [
+        "constant_window"
+      ]
+    }
+  }
+}
