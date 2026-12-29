@@ -1,4 +1,4 @@
-"""python -m bench verify | grade | calibrate"""
+"""python -m bench verify | grade | calibrate | models"""
 
 import argparse
 import sys
@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .calibrate import calibrate
 from .grade import SEED, grade
+from .models import run_models
 from .sandbox import HarnessError, ensure_image
 from .task import load_task, task_names
 from .verify import grade_all, print_table
@@ -53,6 +54,17 @@ def main() -> int:
     command.add_argument("--jobs", type=int, default=3)
     command.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3, 4, 5])
     command.set_defaults(run=lambda o: calibrate(o.tasks or task_names(), o.seeds, o.jobs))
+
+    command = commands.add_parser("models", help="give the tasks to models through Claude Code; uses your account")
+    command.add_argument("tasks", nargs="*")
+    command.add_argument("--models", default="claude-haiku-5-5,claude-sonnet-5-6,claude-opus-5-6")
+    command.add_argument("--attempts", type=int, default=1)
+    command.add_argument("--total", type=float, required=True, help="limit in USD at list prices, with earlier runs")
+    command.add_argument("--each", type=float, default=2, help="limit of one attempt in USD")
+    command.add_argument("--at-once", type=int, default=2)
+    command.set_defaults(
+        run=lambda o: run_models(o.tasks or task_names(), o.models.split(","), o.attempts, o.total, o.each, o.at_once)
+    )
 
     options = parser.parse_args()
     try:
