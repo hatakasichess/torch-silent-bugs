@@ -1,5 +1,7 @@
 """Compares with a simple reference that puts all sentences of one update through the network at once."""
 
+import functools
+
 import cases
 import torch
 from measure import at_most, distance
@@ -22,7 +24,9 @@ def mean_loss(weights, group):
     return total / words_seen
 
 
-def reference(sentences, settings, seed):
+@functools.cache
+def reference(name, seed):
+    sentences, settings = cases.runs(seed)[name]
     weights = {name: value.double().requires_grad_() for name, value in cases.start_weights(seed).items()}
     optimizer = torch.optim.SGD(weights.values(), lr=settings["lr"], momentum=settings["momentum"])
     size, history = settings["batch_size"] * settings["accumulate"], []
@@ -38,7 +42,7 @@ def reference(sentences, settings, seed):
 
 
 def compare(seen, seed, name):
-    weights, history = reference(*cases.runs(seed)[name], seed)
+    weights, history = reference(name, seed)
     got = seen[name]
     got_history = torch.tensor([float(loss) for loss in got["history"]], dtype=torch.float64)
     return weights, history, got["weights"], got_history

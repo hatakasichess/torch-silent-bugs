@@ -37,6 +37,9 @@ def runs(seed):
         "short_end": (sentences([6] * 20, seed + 2), common | {"batch_size": 2, "accumulate": 4, "epochs": 2}),
         "mixed_short_end": (sentences(mixed[:32], seed + 3), common | {"batch_size": 3, "accumulate": 4, "epochs": 2}),
         "even": (sentences([6] * 32, seed + 4), common | {"batch_size": 2, "accumulate": 4, "epochs": 2}),
-        "even_clip": (sentences([6] * 32, seed + 4), common | {"batch_size": 2, "accumulate": 4, "epochs": 2, "clip": 0.05}),
+        "even_clip": (
+            sentences([6] * 32, seed + 4),
+            common | {"batch_size": 2, "accumulate": 4, "epochs": 2, "clip": 0.05},
+        ),
         "single": (sentences(mixed, seed + 5), common | {"batch_size": 5, "accumulate": 1, "epochs": 2}),
     }
