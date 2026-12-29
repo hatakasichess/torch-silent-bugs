@@ -46,6 +46,22 @@ jobs:
               torch-silent-bugs:torch-2.16.0 python -m pytest -q -p no:cacheprovider tests
           done
 
+  answers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: The tables of the README match the stored results
+        run: python -m bench report --check
+      - run: docker build -t torch-silent-bugs:torch-2.16.0 docker
+      - name: The stored answers of the models still get the same verdicts
+        run: python -m bench regrade
+
   verdicts:
     runs-on: ubuntu-latest
     timeout-minutes: 20
